@@ -212,8 +212,4 @@ public final class Database {
     public static Connection getConnection() {
         return INSTANCE.connection;
     }
-
-    public StorageType getCurrentDatabaseType() {
-        return currentType;
-    }
 }

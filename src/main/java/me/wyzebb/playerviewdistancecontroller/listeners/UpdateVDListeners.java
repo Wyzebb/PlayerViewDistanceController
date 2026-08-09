@@ -46,42 +46,43 @@ public class UpdateVDListeners implements Listener {
 
         final Player player = e.getPlayer();
         plugin.getStateManager().onPlayerJoin(player);
-        Database.getInstance().createUser(player);
-        
-        // Use factory for player join context
-        ViewDistanceCalculationContext context = ViewDistanceContextFactory.createJoinContext(player);
-        ViewDistanceUtility.applyOptimalViewDistance(context);
-
-        if (plugin.getPluginConfig().isAfkOnJoinEnabled()) {
-            plugin.getFoliaLib().getScheduler().runLater(() -> {
-                if (!player.hasPermission("pvdc.bypass-afk")) {
-                    // Transition to AFK state
-                    plugin.getStateManager().transitionState(player, PlayerState.AFK);
-                    
-                    int afkChunks = 0;
-                    if (!plugin.getPluginConfig().isVoidAfkEnabled()) {
-                        afkChunks = ClampAmountUtility.clampChunkValue(plugin.getPluginConfig().getAfkChunks());
-                    }
-
-                    // Build AFK context using factory
-                    ViewDistanceCalculationContext afkContext = ViewDistanceContextFactory.createAfkContext(player, afkChunks);
-
-                    ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(afkContext);
-                    int appliedAfkChunks = result.getViewDistance();
-
-                    MessageProcessor.processMessage("afk", MessageType.INFO, appliedAfkChunks, player);
-                } else {
-                    // Transition to active state if bypassing AFK
-                    plugin.getStateManager().transitionState(player, PlayerState.ACTIVE);
-                }
-            }, 10);
+        if (!Database.getInstance().createUser(player)) {
+            plugin.getLogger().severe("Could not create user!");
         } else {
-            // Transition to active state after join
-            plugin.getFoliaLib().getScheduler().runLater(() -> {
-                if (player.isOnline()) {
-                    plugin.getStateManager().transitionState(player, PlayerState.ACTIVE);
-                }
-            }, 1L);
+            final ViewDistanceCalculationContext ctx = ViewDistanceContextFactory.createJoinContext(player);
+            ViewDistanceUtility.applyOptimalViewDistance(ctx);
+
+            if (plugin.getPluginConfig().isAfkOnJoinEnabled()) {
+                plugin.getFoliaLib().getScheduler().runLater(() -> {
+                    if (!player.hasPermission("pvdc.bypass-afk")) {
+                        // Transition to AFK state
+                        plugin.getStateManager().transitionState(player, PlayerState.AFK);
+
+                        int afkChunks = 0;
+                        if (!plugin.getPluginConfig().isVoidAfkEnabled()) {
+                            afkChunks = ClampAmountUtility.clampChunkValue(plugin.getPluginConfig().getAfkChunks());
+                        }
+
+                        // Build AFK context using factory
+                        ViewDistanceCalculationContext afkContext = ViewDistanceContextFactory.createAfkContext(player, afkChunks);
+
+                        ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(afkContext);
+                        int appliedAfkChunks = result.getViewDistance();
+
+                        MessageProcessor.processMessage("afk", MessageType.INFO, appliedAfkChunks, player);
+                    } else {
+                        // Transition to active state if bypassing AFK
+                        plugin.getStateManager().transitionState(player, PlayerState.ACTIVE);
+                    }
+                }, 10);
+            } else {
+                // Transition to active state after join
+                plugin.getFoliaLib().getScheduler().runLater(() -> {
+                    if (player.isOnline()) {
+                        plugin.getStateManager().transitionState(player, PlayerState.ACTIVE);
+                    }
+                }, 1L);
+            }
         }
     }
 

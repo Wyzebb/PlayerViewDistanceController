@@ -48,8 +48,8 @@ public class ResetCommand extends SubCommand {
                 }
 
             } else {
-                String targetName = args[1];
-                OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
+                final String targetName = args[1];
+                final OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
 
                 if (commandSender == target) {
                     resetSelf(commandSender);
@@ -69,7 +69,6 @@ public class ResetCommand extends SubCommand {
         if (commandSender.hasPermission("pvdc.reset-self")) {
             PlayerDataManager.resetPlayerData((Player) commandSender);
             MessageProcessor.processMessage("self-reset", MessageType.SUCCESS, 0, commandSender);
-
         } else {
             MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
         }

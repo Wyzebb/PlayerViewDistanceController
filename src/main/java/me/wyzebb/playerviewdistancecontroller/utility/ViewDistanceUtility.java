@@ -55,7 +55,7 @@ public class ViewDistanceUtility {
             
             applyViewDistanceToPlayer(player, afkDistance);
             return new ViewDistanceResult(afkDistance, 
-                calculateSimulationDistance(afkDistance, context.getBaseViewDistance()), 
+                calculateSimulationDistance(afkDistance),
                 false, false, false, true);
         }
         
@@ -102,7 +102,7 @@ public class ViewDistanceUtility {
         applyViewDistanceToPlayer(player, finalDistance);
         
         boolean wasOptimized = finalDistance < baseViewDistance;
-        return new ViewDistanceResult(finalDistance, calculateSimulationDistance(finalDistance, baseViewDistance), 
+        return new ViewDistanceResult(finalDistance, calculateSimulationDistance(finalDistance),
                                     wasOptimized, wasClientLimited, wasPermissionLimited, false);
     }
     
@@ -143,7 +143,7 @@ public class ViewDistanceUtility {
             
             // Apply simulation distance if sync is enabled
             if (isSimulationSyncEnabled()) {
-                player.setSimulationDistance(calculateSimulationDistance(viewDistance, viewDistance));
+                player.setSimulationDistance(calculateSimulationDistance(viewDistance));
             }
         } catch (Exception e) {
             plugin.getLogger().severe("Failed to apply view distance for player " + player.getName() + 
@@ -154,9 +154,9 @@ public class ViewDistanceUtility {
     /**
      * Calculates appropriate simulation distance based on configuration
      */
-    private static int calculateSimulationDistance(int optimalViewDistance, int serverCalculatedDistance) {
+    private static int calculateSimulationDistance(int optimalViewDistance) {
         if (!isSimulationSyncEnabled()) {
-            return 0; // Not applicable
+            return 0;
         }
         
         // Use optimal view distance for simulation distance when syncing
@@ -215,16 +215,17 @@ public class ViewDistanceUtility {
         
         // Handle join messaging
         if (context.isJoin() && !context.isLuckPermsEvent() && !context.shouldSendNoMessages()) {
-            handleJoinMessaging(context, result, appliedDistance, permissionMaxDistance, wasPermissionLimited, player);
+            handleJoinMessaging(context, appliedDistance, permissionMaxDistance, wasPermissionLimited, player);
         }
     }
     
     /**
      * Handles the join messaging logic
      */
-    private static void handleJoinMessaging(ViewDistanceCalculationContext context, ViewDistanceResult result,
-                                          int appliedDistance, int permissionMaxDistance, boolean wasPermissionLimited, Player player) {
-        
+    private static void handleJoinMessaging(
+            ViewDistanceCalculationContext context,
+            int appliedDistance, int permissionMaxDistance, boolean wasPermissionLimited, Player player
+    ) {
         // Check if join messages are enabled and not in AFK-on-join mode
         if (!plugin.getPluginConfig().msgOnJoin() ||
             plugin.getPluginConfig().isAfkOnJoinEnabled()) {
