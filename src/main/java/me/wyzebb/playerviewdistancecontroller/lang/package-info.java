@@ -1,4 +1,4 @@
 /**
- * Language file loading and localized message formatting for PVDC.
+ * Formats and sends the messages in messages.yml.
  */
 package me.wyzebb.playerviewdistancecontroller.lang;

@@ -1,194 +1,48 @@
 package me.wyzebb.playerviewdistancecontroller.lang;
 
-import org.bukkit.OfflinePlayer;
+import me.wyzebb.playerviewdistancecontroller.config.PluginConfig;
 import org.bukkit.command.CommandSender;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.Player;
 
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
-public class MessageProcessor {
-    private static String prefix;
-    private static String colour;
-    private static String errorColour;
-    private static String successColour;
+/** Sends messages from messages.yml. */
+public final class MessageProcessor {
 
-    static {
-        loadColors();
+    private MessageProcessor() {
+        throw new UnsupportedOperationException("Utility class");
     }
 
-    /** Performs the loadColors operation.
+    /**
+     * Sends a message with the configured prefix and colour, unless it is set to "none".
+     *
+     * @param key message key in messages.yml
+     * @param placeholders placeholder names without braces, each followed by its value
      */
-    public static void loadColors() {
-        prefix = plugin.getPluginConfig().getPrefix();
-        colour = plugin.getPluginConfig().getColor();
-        errorColour = plugin.getPluginConfig().getErrorColor();
-        successColour = plugin.getPluginConfig().getSuccessColor();
-    }
+    public static void processMessage(String key, MessageType type, CommandSender sendTo, Object... placeholders) {
+        final String message = getText(key, placeholders);
+        if (message.isEmpty() || message.equalsIgnoreCase("none")) return;
 
-    /** Performs the processMessage operation.
-     * @param langPath parameter used by this operation
-     * @param type parameter used by this operation
-     * @param target parameter used by this operation
-     * @param amount parameter used by this operation
-     * @param sendTo parameter used by this operation
-     */
-    public static void processMessage(String langPath, MessageType type, OfflinePlayer target, int amount, CommandSender sendTo) {
-        FileConfiguration langConfig = plugin.getMessagesConfig();
-
-        if (sendTo instanceof Player) {
-            final String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                sendTo.sendMessage(processPlaceholders(msg, target, amount));
-            }
-        } else {
-            String msg = langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                if (type == MessageType.ERROR) {
-                    plugin.getLogger().warning(processPlaceholders(msg, target, amount));
-                } else {
-                    plugin.getLogger().info(processPlaceholders(msg, target, amount));
-                }
-            }
-        }
-    }
-
-    /** Performs the processMessage operation.
-     * @param langPath parameter used by this operation
-     * @param type parameter used by this operation
-     * @param amount parameter used by this operation
-     * @param sendTo parameter used by this operation
-     */
-    public static void processMessage(String langPath, MessageType type, int amount, CommandSender sendTo) {
-        FileConfiguration langConfig = plugin.getMessagesConfig();
-
-        if (sendTo instanceof Player) {
-            final String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                sendTo.sendMessage(processPlaceholders(msg, amount));
-            }
-        } else {
-            String msg = langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                if (type == MessageType.ERROR) {
-                    plugin.getLogger().warning(processPlaceholders(msg, amount));
-                } else {
-                    plugin.getLogger().info(processPlaceholders(msg, amount));
-                }
-            }
-        }
-    }
-
-    /** Performs the processMessage operation.
-     * @param langPath parameter used by this operation
-     * @param type parameter used by this operation
-     * @param pingMode parameter used by this operation
-     * @param sendTo parameter used by this operation
-     */
-    public static void processMessage(String langPath, MessageType type, boolean pingMode, CommandSender sendTo) {
-        FileConfiguration langConfig = plugin.getMessagesConfig();
-
-        if (sendTo instanceof Player) {
-            String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                sendTo.sendMessage(processPlaceholders(msg, pingMode));
-            }
-        } else {
-            String msg = langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                if (type == MessageType.ERROR) {
-                    plugin.getLogger().warning(processPlaceholders(msg, pingMode));
-                } else {
-                    plugin.getLogger().info(processPlaceholders(msg, pingMode));
-                }
-            }
-        }
-    }
-
-    /** Performs the processMessage operation.
-     * @param langPath parameter used by this operation
-     * @param type parameter used by this operation
-     * @param sendTo parameter used by this operation
-     */
-    public static void processMessage(String langPath, MessageType type, CommandSender sendTo) {
-        FileConfiguration langConfig = plugin.getMessagesConfig();
-
-        if (sendTo instanceof Player) {
-            String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                sendTo.sendMessage(msg);
-            }
-        } else {
-            String msg = langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                if (type == MessageType.ERROR) {
-                    plugin.getLogger().warning(msg);
-                } else {
-                    plugin.getLogger().info(msg);
-                }
-            }
-        }
-    }
-
-    /** Performs the processMessage operation.
-     * @param langPath parameter used by this operation
-     * @param type parameter used by this operation
-     * @param chunks parameter used by this operation
-     * @param maxChunks parameter used by this operation
-     * @param sendTo parameter used by this operation
-     */
-    public static void processMessage(String langPath, MessageType type, int chunks, int maxChunks, CommandSender sendTo) {
-        FileConfiguration langConfig = plugin.getMessagesConfig();
-
-        if (sendTo instanceof Player) {
-            String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                sendTo.sendMessage(processPlaceholders(msg, chunks, maxChunks));
-            }
-        } else {
-            String msg = langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
-            if (!(msg.equals("none") || msg.isEmpty())) {
-                if (type == MessageType.ERROR) {
-                    plugin.getLogger().warning(processPlaceholders(msg, chunks, maxChunks));
-                } else {
-                    plugin.getLogger().info(processPlaceholders(msg, chunks, maxChunks));
-                }
-            }
-        }
-    }
-
-
-    private static String processPlaceholders(String msg, OfflinePlayer target, int amount) {
-        msg = msg.replace("{chunks}", String.valueOf(amount));
-        msg = msg.replace("{target-player}", target.getName());
-
-        return msg;
-    }
-
-    private static String processPlaceholders(String msg, int amount) {
-        msg = msg.replace("{chunks}", String.valueOf(amount));
-
-        return msg;
-    }
-
-    private static String processPlaceholders(String msg, boolean pingMode) {
-        msg = msg.replace("{mode}", pingMode ? "on" : "off");
-
-        return msg;
-    }
-
-    private static String processPlaceholders(String msg, int chunks, int maxChunks) {
-        msg = msg.replace("{chunks}", String.valueOf(chunks));
-        msg = msg.replace("{maxChunks}", String.valueOf(maxChunks));
-
-        return msg;
-    }
-
-    private static String getColouredPrefix(MessageType type) {
-        return switch (type) {
-            case SUCCESS -> successColour + prefix + " §r" + successColour;
-            case ERROR -> errorColour + prefix + " §r" + errorColour;
-            case INFO -> colour + prefix + " §r" + colour;
+        final PluginConfig config = plugin.getPluginConfig();
+        final String colour = switch (type) {
+            case SUCCESS -> config.getSuccessColor();
+            case ERROR -> config.getErrorColor();
+            case INFO -> config.getColor();
         };
+        final String prefix = config.getPrefix();
+        sendTo.sendMessage(prefix.isEmpty() ? colour + message : colour + prefix + " §r" + colour + message);
+    }
+
+    /** Gets a message without the prefix, for use in menus and descriptions. */
+    public static String getText(String key, Object... placeholders) {
+        String text = plugin.getMessagesConfig().getString(key, "Message key '" + key + "' not found!");
+        for (int i = 0; i + 1 < placeholders.length; i += 2) {
+            text = text.replace("{" + placeholders[i] + "}", String.valueOf(placeholders[i + 1]));
+        }
+        return text;
+    }
+
+    /** Gets the word used for a mode being on or off. */
+    public static String getModeText(boolean enabled) {
+        return getText(enabled ? "mode-on" : "mode-off");
     }
 }
