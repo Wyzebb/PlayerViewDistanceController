@@ -29,24 +29,25 @@ public final class ConfigKeys {
     public static final String MSG_ON_JOIN_MAX = "msg-on-join-max";
     public static final String MSG_ON_JOIN_MAX_VIEW = "msg-on-join-max-view";
     public static final String MSG_ON_WORLD_CHANGE = "msg-on-world-change";
+    public static final String MSG_ON_DYNAMIC_MODE = "msg-on-dynamic-mode";
 
     // Feature Settings
     public static final String USE_CLIENT_VIEW_DISTANCE = "use-client-view-distance";
     public static final String SYNC_SIMULATION_DISTANCE = "sync-simulation-distance";
     public static final String UPDATE_CHECKER_ENABLED = "update-checker-enabled";
     public static final String RECALCULATE_VD_ON_WORLD_CHANGE = "world-change-recalculate-view";
-    public static final String SAVE_PLAYER_DATA = "save-player-data";
-
     public static final String LIST_OFFLINE_PLAYERS = "list-offline-players";
+
+    // Storage Settings
+    public static final String SAVE_PLAYER_DATA = "save-player-data";
+    public static final String WORLD_INDEPENDENT = "world-independent";
     public static final String STORAGE_METHOD = "storage-method";
+    public static final String SQLITE_FILE = "sqlite-file";
     public static final String DB_HOST = "db-host";
     public static final String DB_PORT = "db-port";
     public static final String DB_DATABASE = "db-database";
     public static final String DB_USERNAME = "db-username";
     public static final String DB_PASSWORD = "db-password";
-
-    public static final String SQLITE_PATH = "sqlite-path";
-    public static final String WORLD_INDEPENDENT = "world-independent";
 
     // Private constructor to prevent instantiation
     private ConfigKeys() {

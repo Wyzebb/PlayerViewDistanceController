@@ -3,252 +3,169 @@ package me.wyzebb.playerviewdistancecontroller.config;
 import me.wyzebb.playerviewdistancecontroller.Database;
 import org.bukkit.configuration.file.FileConfiguration;
 
+import java.io.File;
+import java.util.Locale;
+
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
+/** Typed access to config.yml. Defaults here match the bundled file. */
 public class PluginConfig {
+    private static final String DEFAULT_SQLITE_FILE = "pvdc-data.db";
 
     private final FileConfiguration config;
 
-    /** Creates an instance.
-     * @param config parameter used by this operation
-     */
     public PluginConfig(FileConfiguration config) {
         this.config = config;
     }
 
     // View Distance Settings
-    /** Returns the getDefaultDistance value.
-     * @return the result of this operation
-     */
     public int getDefaultDistance() {
         return config.getInt(ConfigKeys.DEFAULT_DISTANCE, 32);
     }
 
-    /** Returns the getBedrockDefaultDistance value.
-     * @return the result of this operation
-     */
     public int getBedrockDefaultDistance() {
         return config.getInt(ConfigKeys.BEDROCK_DEFAULT_DISTANCE, 32);
     }
 
-    /** Returns the getMaxDistance value.
-     * @return the result of this operation
-     */
     public int getMaxDistance() {
         return config.getInt(ConfigKeys.MAX_DISTANCE, 32);
     }
 
-    /** Returns the getMinDistance value.
-     * @return the result of this operation
-     */
     public int getMinDistance() {
         return config.getInt(ConfigKeys.MIN_DISTANCE, 2);
     }
 
     // AFK Settings
-    /** Returns the isAfkChunkLimiterEnabled value.
-     * @return the result of this operation
-     */
     public boolean isAfkChunkLimiterEnabled() {
         return config.getBoolean(ConfigKeys.AFK_CHUNK_LIMITER, true);
     }
 
-    /** Returns the isAfkOnJoinEnabled value.
-     * @return the result of this operation
-     */
     public boolean isAfkOnJoinEnabled() {
         return config.getBoolean(ConfigKeys.AFK_ON_JOIN, false);
     }
 
-    /** Returns the getAfkTime value.
-     * @return the result of this operation
-     */
+    /** @return seconds without activity before a player is AFK */
     public int getAfkTime() {
-        return config.getInt(ConfigKeys.AFK_TIME, 120);
+        return config.getInt(ConfigKeys.AFK_TIME, 60);
     }
 
-    /** Returns the getAfkChunks value.
-     * @return the result of this operation
-     */
     public int getAfkChunks() {
         return config.getInt(ConfigKeys.AFK_CHUNKS, 2);
     }
 
-    /** Returns the canSpectatorsAfk value.
-     * @return the result of this operation
-     */
-    public boolean canSpectatorsAfk() {
+    /** @return whether spectators are exempt from AFK limiting */
+    public boolean doSpectatorsBypassAfk() {
         return config.getBoolean(ConfigKeys.AFK_SPECTATORS, true);
     }
 
-    /** Returns the isVoidAfkEnabled value.
-     * @return the result of this operation
-     */
     public boolean isVoidAfkEnabled() {
         return config.getBoolean(ConfigKeys.AFK_VOID_WORLD, false);
     }
 
-    // Display Settings
-    /** Returns the msgOnJoin value.
-     * @return the result of this operation
-     */
+    // Message Settings
     public boolean msgOnJoin() {
         return config.getBoolean(ConfigKeys.MSG_ON_JOIN, true);
     }
 
-    /** Returns the msgOnJoinMax value.
-     * @return the result of this operation
-     */
     public boolean msgOnJoinMax() {
         return config.getBoolean(ConfigKeys.MSG_ON_JOIN_MAX, false);
     }
 
-    /** Returns the msgOnJoinMaxView value.
-     * @return the result of this operation
-     */
     public boolean msgOnJoinMaxView() {
         return config.getBoolean(ConfigKeys.MSG_ON_JOIN_MAX_VIEW, true);
     }
 
-    /** Returns the msgOnWorldChange value.
-     * @return the result of this operation
-     */
     public boolean msgOnWorldChange() {
         return config.getBoolean(ConfigKeys.MSG_ON_WORLD_CHANGE, false);
     }
 
-    // Color Settings
-    /** Returns the getPrefix value.
-     * @return the result of this operation
-     */
+    public boolean msgOnDynamicMode() {
+        return config.getBoolean(ConfigKeys.MSG_ON_DYNAMIC_MODE, false);
+    }
+
+    // Colour Settings
     public String getPrefix() {
         return config.getString(ConfigKeys.PREFIX, "§l(!)");
     }
 
-    /** Returns the getColor value.
-     * @return the result of this operation
-     */
     public String getColor() {
         return config.getString(ConfigKeys.INFO_COLOR, "§e");
     }
 
-    /** Returns the getSuccessColor value.
-     * @return the result of this operation
-     */
     public String getSuccessColor() {
         return config.getString(ConfigKeys.SUCCESS_COLOR, "§a");
     }
 
-    /** Returns the getErrorColor value.
-     * @return the result of this operation
-     */
     public String getErrorColor() {
         return config.getString(ConfigKeys.ERROR_COLOR, "§c");
     }
 
     // Feature Settings
-    /** Returns the useClientViewDistance value.
-     * @return the result of this operation
-     */
     public boolean useClientViewDistance() {
         return config.getBoolean(ConfigKeys.USE_CLIENT_VIEW_DISTANCE, false);
     }
 
-    /** Returns the isSyncSimulationDistanceEnabled value.
-     * @return the result of this operation
-     */
     public boolean isSyncSimulationDistanceEnabled() {
         return config.getBoolean(ConfigKeys.SYNC_SIMULATION_DISTANCE, true);
     }
 
-    /** Returns the isUpdateCheckerEnabled value.
-     * @return the result of this operation
-     */
     public boolean isUpdateCheckerEnabled() {
         return config.getBoolean(ConfigKeys.UPDATE_CHECKER_ENABLED, true);
     }
 
-    /** Returns the recalculateViewDistanceOnWorldChange value.
-     * @return the result of this operation
-     */
+    /** @return whether to recalculate on world change, which separate per-world settings always need */
     public boolean recalculateViewDistanceOnWorldChange() {
-        return config.getBoolean(ConfigKeys.RECALCULATE_VD_ON_WORLD_CHANGE, false);
+        return isWorldIndependent() || config.getBoolean(ConfigKeys.RECALCULATE_VD_ON_WORLD_CHANGE, false);
     }
 
-    /** Performs the savePlayerData operation.
-     * @return the result of this operation
-     */
-    public boolean savePlayerData() {
-        return config.getBoolean(ConfigKeys.SAVE_PLAYER_DATA, true);
-    }
-
-    /** Returns the isListOfflinePlayers value.
-     * @return the result of this operation
-     */
     public boolean isListOfflinePlayers() {
         return config.getBoolean(ConfigKeys.LIST_OFFLINE_PLAYERS, false);
     }
 
-    /** Returns the getDatabaseType value.
-     * @return the result of this operation
-     */
+    // Storage Settings
+    public boolean savePlayerData() {
+        return config.getBoolean(ConfigKeys.SAVE_PLAYER_DATA, true);
+    }
+
+    public boolean isWorldIndependent() {
+        return config.getBoolean(ConfigKeys.WORLD_INDEPENDENT, false);
+    }
+
+    /** @return the configured storage type, or SQLite if the setting isn't valid */
     public Database.StorageType getDatabaseType() {
-        return Database.StorageType.valueOf(config.getString(ConfigKeys.STORAGE_METHOD, "sqlite").toUpperCase());
+        final String method = config.getString(ConfigKeys.STORAGE_METHOD, "sqlite");
+        try {
+            return Database.StorageType.valueOf(method.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("Unknown storage-method '" + method + "' in config.yml! Using sqlite instead");
+            return Database.StorageType.SQLITE;
+        }
     }
 
-    /** Returns the getDatabaseHost value.
-     * @return the result of this operation
-     */
+    /** @return the SQLite file, where relative paths start in the plugin's folder */
+    public File getSqliteFile() {
+        final String path = config.getString(ConfigKeys.SQLITE_FILE, "auto");
+        final File file = new File(path.isBlank() || path.equalsIgnoreCase("auto") ? DEFAULT_SQLITE_FILE : path);
+        return file.isAbsolute() ? file : new File(plugin.getDataFolder(), file.getPath());
+    }
+
     public String getDatabaseHost() {
-        return config.getString(ConfigKeys.DB_HOST, "");
+        return config.getString(ConfigKeys.DB_HOST, "localhost");
     }
 
-    /** Returns the getDatabasePort value.
-     * @return the result of this operation
-     */
     public String getDatabasePort() {
-        return config.getString(ConfigKeys.DB_PORT, "");
+        return config.getString(ConfigKeys.DB_PORT, "3306");
     }
 
-    /** Returns the getDatabaseDatabase value.
-     * @return the result of this operation
-     */
-    public String getDatabaseDatabase() {
-        return config.getString(ConfigKeys.DB_DATABASE, "");
+    public String getDatabaseName() {
+        return config.getString(ConfigKeys.DB_DATABASE, "pvdc");
     }
 
-    /** Returns the getDatabaseUsername value.
-     * @return the result of this operation
-     */
     public String getDatabaseUsername() {
         return config.getString(ConfigKeys.DB_USERNAME, "");
     }
 
-    /** Returns the getDatabasePassword value.
-     * @return the result of this operation
-     */
     public String getDatabasePassword() {
         return config.getString(ConfigKeys.DB_PASSWORD, "");
-    }
-
-    /** Returns the getSqlitePath value.
-     * @return the result of this operation
-     */
-    public String getSqlitePath() {
-        final String DEFAULT = plugin.getDataFolder().getAbsolutePath() + "/pvdc-data.db";
-
-        String sqlitePath = config.getString(ConfigKeys.SQLITE_PATH, DEFAULT);
-        if (sqlitePath.equals("auto")) {
-            return DEFAULT;
-        } else {
-            return sqlitePath;
-        }
-    }
-
-    /** Returns the isWorldIndependent value.
-     * @return the result of this operation
-     */
-    public boolean isWorldIndependent() {
-        return config.getBoolean(ConfigKeys.WORLD_INDEPENDENT, false);
     }
 }
