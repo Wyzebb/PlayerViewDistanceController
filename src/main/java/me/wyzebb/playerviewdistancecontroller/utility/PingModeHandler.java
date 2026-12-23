@@ -16,6 +16,8 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 
 public class PingModeHandler {
 
+    /** Performs the optimisePingPerPlayer operation.
+     */
     public static void optimisePingPerPlayer() {
         if (!pingModeDisabled) {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -24,6 +26,9 @@ public class PingModeHandler {
         }
     }
 
+    /** Performs the optimisePing operation.
+     * @param player parameter used by this operation
+     */
     public static void optimisePing(Player player) {
         if (!pingModeDisabled) {
             if (Storage.isPingMode(player)) {
@@ -65,6 +70,11 @@ public class PingModeHandler {
         }
     }
 
+    /** Returns the comparePingToConfig value.
+     * @param chunks parameter used by this operation
+     * @param ping parameter used by this operation
+     * @return the result of this operation
+     */
     public static int comparePingToConfig(int chunks, int ping) {
         Set<String> keys = Objects.requireNonNull(plugin.getPingOptimiserConfig().getConfigurationSection("pings")).getKeys(false);
         int chunksToReduceBy = 0;
@@ -92,6 +102,6 @@ public class PingModeHandler {
     private static void processPingChunks(Player target, int pingChunks) {
         ViewDistanceCalculationContext context = ViewDistanceContextFactory.createCommandContext(target, pingChunks);
         ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(context);
-        MessageProcessor.processMessage("ping-optimised", MessageType.SUCCESS, result.getViewDistance(), target);
+        MessageProcessor.processMessage("ping-optimised", MessageType.SUCCESS, result.viewDistance(), target);
     }
 }

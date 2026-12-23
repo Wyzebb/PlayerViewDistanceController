@@ -7,7 +7,6 @@ import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.utility.ClampAmountUtility;
 import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import me.wyzebb.playerviewdistancecontroller.integrations.IntegrationManager;
-import me.wyzebb.playerviewdistancecontroller.lang.LanguageManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -19,39 +18,31 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 
 public class SetCommand extends SubCommand {
 
-    private final LanguageManager languageManager;
-
-    public SetCommand() {
-        this.languageManager = plugin.getLanguageManager();
-    }
-
     @Override
     public String getName() {
         return "set";
     }
-
     @Override
     public String getDescription() {
-        return languageManager.getLanguageFile().getString("set-cmd-description");
+        return plugin.getMessagesConfig().getString("set-cmd-description");
     }
-
     @Override
     public String getSyntax() {
         return "/pvdc set <chunks> [player]";
     }
-
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
         if (args.length < 2 || args.length > 3) {
             MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
         } else {
-            int amount = ClampAmountUtility.getMaxPossible();
+            int amount;
 
             try {
                 amount = Integer.parseInt(args[1]);
                 amount = ClampAmountUtility.clampChunkValue(amount);
             } catch (Exception e) {
                 MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+                return;
             }
 
             if (args.length == 2) {
@@ -64,11 +55,23 @@ public class SetCommand extends SubCommand {
             } else {
                 if (!ClampAmountUtility.isNumeric(args[1])) {
                     MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+                    return;
+                }
+
+                if (args[2].equals("*")) {
+                    if (!commandSender.hasPermission("pvdc.set-others") && !(commandSender instanceof ConsoleCommandSender)) {
+                        MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
+                        return;
+                    }
+                    for (Player target : Bukkit.getOnlinePlayers()) {
+                        setOthers(commandSender, target, amount);
+                    }
+                    return;
                 }
 
                 OfflinePlayer target = Bukkit.getOfflinePlayer(args[2]);
 
-                if (commandSender == target) {
+                if (commandSender instanceof Player senderPlayer && senderPlayer.getUniqueId().equals(target.getUniqueId())) {
                     setSelf(commandSender, amount);
                 } else {
                     setOthers(commandSender, target, amount);
@@ -76,13 +79,16 @@ public class SetCommand extends SubCommand {
             }
         }
     }
-
     public static void setSelf(CommandSender commandSender, int amount) {
+        if (!(commandSender instanceof Player player)) {
+            MessageProcessor.processMessage("not-player", MessageType.ERROR, 0, commandSender);
+            return;
+        }
         if (commandSender.hasPermission("pvdc.set-self")) {
-            int luckpermsMax = IntegrationManager.getLuckpermsDistance((Player) commandSender);
+            int luckpermsMax = IntegrationManager.getLuckpermsDistance(player);
 
             if (luckpermsMax >= amount || commandSender.hasPermission("pvdc.bypass-maxdistance")) {
-                ViewDistanceCalculationContext context = ViewDistanceContextFactory.createSelfCommandContext((Player) commandSender, amount);
+                ViewDistanceCalculationContext context = ViewDistanceContextFactory.createSelfCommandContext(player, amount);
                 ViewDistanceUtility.applyOptimalViewDistance(context);
             } else {
                 MessageProcessor.processMessage("chunks-too-high", MessageType.ERROR, luckpermsMax, commandSender);
@@ -92,7 +98,6 @@ public class SetCommand extends SubCommand {
             MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
         }
     }
-
     public static void setOthers(CommandSender commandSender, OfflinePlayer target, int amount) {
         if (commandSender.hasPermission("pvdc.set-others") || commandSender instanceof ConsoleCommandSender) {
             if (!target.isOnline()) {
@@ -108,7 +113,7 @@ public class SetCommand extends SubCommand {
 
                 final ViewDistanceCalculationContext ctx = ViewDistanceContextFactory.createCommandContext(player, amount);
                 final ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(ctx);
-                final int appliedAmount = result.getViewDistance();
+                final int appliedAmount = result.viewDistance();
 
                 MessageProcessor.processMessage("target-view-distance-change", MessageType.SUCCESS, target, appliedAmount, player);
             } else {

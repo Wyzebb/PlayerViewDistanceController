@@ -4,7 +4,6 @@ import me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController;
 import me.wyzebb.playerviewdistancecontroller.data.Storage;
 import me.wyzebb.playerviewdistancecontroller.integrations.ClientViewDistanceTracker;
 import me.wyzebb.playerviewdistancecontroller.integrations.IntegrationManager;
-import me.wyzebb.playerviewdistancecontroller.lang.LanguageManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.state.PlayerState;
@@ -22,33 +21,24 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
  */
 public class InfoCommand extends SubCommand {
 
-    private final LanguageManager languageManager;
-
-    public InfoCommand() {
-        this.languageManager = plugin.getLanguageManager();
-    }
-
     @Override
     public String getName() {
         return "info";
     }
-
     @Override
     public String getDescription() {
-        return languageManager.getLanguageFile().getString("info-cmd-description");
+        return plugin.getMessagesConfig().getString("info-cmd-description");
     }
-
     @Override
     public String getSyntax() {
         return "/pvdc info [player]";
     }
-
     /**
-     * Executes the info command.
-     * 
-     * @param commandSender The sender of the command
-     * @param args Command arguments containing optional target player name
-     */
+    * Executes the info command.
+    *
+    * @param commandSender The sender of the command
+    * @param args Command arguments containing optional target player name
+    */
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
         if (args.length < 1 || args.length > 2) {
@@ -62,9 +52,14 @@ public class InfoCommand extends SubCommand {
                 }
             } else {
                 String targetName = args[1];
+                if (targetName.equals("*")) {
+                    if (!commandSender.hasPermission("pvdc.info-others") && !(commandSender instanceof ConsoleCommandSender)) { MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender); return; }
+                    for (Player online : Bukkit.getOnlinePlayers()) sendInfoForPlayer(online, commandSender);
+                    return;
+                }
                 OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
 
-                if (commandSender == target) {
+                if (commandSender instanceof Player senderPlayer && senderPlayer.getUniqueId().equals(target.getUniqueId())) {
                     sendInfoToSelf(commandSender);
                 } else {
                     if (commandSender.hasPermission("pvdc.info-others") || commandSender instanceof ConsoleCommandSender) {

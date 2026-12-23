@@ -19,17 +19,14 @@ public class PlayerSelectionMenu extends PaginatedMenu {
     public PlayerSelectionMenu(PlayerMenuHandler playerMenuHandler) {
         super(playerMenuHandler);
     }
-
     @Override
     public String getTitle() {
         return "Select a Player";
     }
-
     @Override
     public int getTotalSlots() {
         return 54;
     }
-
     @Override
     public void handleMenu(InventoryClickEvent event) {
         Player player = (Player) event.getWhoClicked();
@@ -67,16 +64,14 @@ public class PlayerSelectionMenu extends PaginatedMenu {
                     super.open();
                 }
             } else if (displayName.equals("Next")) {
-                if (!((slotI + 1) >= players.size())) {
-                    page += 1;
-                    super.open();
+                if (((page + 1) * getMaxItemsPerPage()) < players.size()) {
+                    showPage(page + 1, players.size());
                 } else {
                     player.sendMessage(ChatColor.GRAY + "You are on the last page.");
                 }
             }
         }
     }
-
     @Override
     public void setMenuItems() {
         addPageControls();

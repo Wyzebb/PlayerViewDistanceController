@@ -16,7 +16,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -25,10 +24,8 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 public class CommandManager implements TabExecutor {
 
     private final ArrayList<SubCommand> subcommands = new ArrayList<>();
-
     public CommandManager() {
         subcommands.add(new SetCommand());
-        subcommands.add(new SetOnlineCommand());
         subcommands.add(new GetCommand());
         subcommands.add(new ResetCommand());
         subcommands.add(new InfoCommand());
@@ -37,36 +34,30 @@ public class CommandManager implements TabExecutor {
         subcommands.add(new DynamicModeCommand());
         subcommands.add(new DatabaseCommand());
         subcommands.add(new MenuCommand());
+        subcommands.add(new ReloadCommand());
     }
-
     @Override
     public boolean onCommand(@NotNull CommandSender commandSender, @NotNull Command cmd, @NotNull String s, @NotNull String[] args) {
         if (args.length > 0) {
-            boolean found = false;
-            for (int i = 0; i < getSubcommands().size(); i++) {
-                if (args[0].equalsIgnoreCase(getSubcommands().get(i).getName())) {
-                    getSubcommands().get(i).performCommand(commandSender, args);
-                    found = true;
-                } else {
-                    if (i == getSubcommands().size() - 1 && !found) {
-                        if (ClampAmountUtility.isNumeric(args[0])) {
-                            SetCommand.setSelf(commandSender, ClampAmountUtility.clampChunkValue(Integer.parseInt(args[0])));
-                        } else {
-                            MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
-                        }
-                    }
+            for (SubCommand subcommand : subcommands) {
+                if (args[0].equalsIgnoreCase(subcommand.getName())) {
+                    subcommand.performCommand(commandSender, args);
+                    return true;
                 }
+            }
+            if (ClampAmountUtility.isNumeric(args[0])) {
+                SetCommand.setSelf(commandSender, ClampAmountUtility.clampChunkValue(Integer.parseInt(args[0])));
+            } else {
+                MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
             }
         } else {
             SendHelpMsgUtility.sendHelpMessage(commandSender);
         }
         return true;
     }
-
     public ArrayList<SubCommand> getSubcommands() {
         return subcommands;
     }
-
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender commandSender, @NotNull Command cmd, @NotNull String s, @NotNull String[] args) {
         if (args.length == 1) {
@@ -94,20 +85,18 @@ public class CommandManager implements TabExecutor {
                 suggestions.add("<chunks>");
                 return suggestions;
             }
-        } else if (args.length == 2 && (args[0].equals("get") || args[0].equals("reset") || args[0].equals("info")
-                || args[0].equals("db"))) {
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("get") || args[0].equalsIgnoreCase("reset") || args[0].equalsIgnoreCase("info")
+                || args[0].equalsIgnoreCase("db"))) {
             return getAllPlayers(args, 1);
-        } else if (args.length == 2 && args[0].equals("setonline")) {
-            return Collections.singletonList("<chunks>");
-        } else if (args.length == 2 && args[0].equals("set")) {
-            return Collections.singletonList("<chunks>");
-        } else if (args.length == 3 && args[0].equals("set")) {
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("set")) {
+            return List.of("<chunks>");
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("set")) {
             return getAllPlayers(args, 2);
-        } else if (args.length == 2 && args[0].equals("ping")) {
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("ping")) {
             return getPerfModeSuggestions(args);
-        } else if (args.length == 3 && args[0].equals("ping")) {
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("ping")) {
             return getAllPlayers(args, 2);
-        } else if (args.length == 2 && args[0].equals("dynamic")) {
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("dynamic")) {
             return getPerfModeSuggestions(args);
         }
 
@@ -122,7 +111,6 @@ public class CommandManager implements TabExecutor {
             final List<String> filteredSuggestions = new ArrayList<>();
 
             suggestions.forEach(suggestion -> {
-                plugin.getLogger().info(suggestion);
                 if (suggestion.startsWith(input)) {
                     filteredSuggestions.add(suggestion);
                 }
@@ -136,6 +124,7 @@ public class CommandManager implements TabExecutor {
         final ArrayList<String> playerNames = new ArrayList<>();
 
         if (args[argIndex].isEmpty()) {
+            if (argIndex == 2) playerNames.add("*");
             if (plugin.getPluginConfig().isListOfflinePlayers()) {
                 for (final OfflinePlayer player : Bukkit.getServer().getOfflinePlayers()) {
                     playerNames.add(player.getName());
@@ -147,6 +136,7 @@ public class CommandManager implements TabExecutor {
             }
         } else {
             final String input = args[argIndex].toLowerCase();
+            if (argIndex == 2 && "*".startsWith(input)) playerNames.add("*");
 
             if (plugin.getPluginConfig().isListOfflinePlayers()) {
                 for (OfflinePlayer player : Bukkit.getServer().getOfflinePlayers()) {
@@ -164,6 +154,8 @@ public class CommandManager implements TabExecutor {
             }
         }
 
+        if (argIndex == 1 && (args[0].equalsIgnoreCase("get") || args[0].equalsIgnoreCase("reset") || args[0].equalsIgnoreCase("info") || args[0].equalsIgnoreCase("db"))
+                && (args[argIndex].isEmpty() || "*".startsWith(args[argIndex]))) playerNames.add("*");
         return playerNames;
     }
 }

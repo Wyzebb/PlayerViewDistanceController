@@ -2,7 +2,6 @@ package me.wyzebb.playerviewdistancecontroller.commands.subcommands;
 
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceCalculationContext;
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
-import me.wyzebb.playerviewdistancecontroller.lang.LanguageManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
@@ -11,34 +10,24 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Arrays;
-import java.util.Objects;
 
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.dynamicModeEnabled;
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
 public class DynamicModeCommand extends SubCommand {
 
-    private final LanguageManager languageManager;
-
-    public DynamicModeCommand() {
-        this.languageManager = plugin.getLanguageManager();
-    }
-
     @Override
     public String getName() {
         return "dynamic";
     }
-
     @Override
     public String getDescription() {
-        return languageManager.getLanguageFile().getString("dynamic-cmd-description");
+        return plugin.getMessagesConfig().getString("dynamic-cmd-description");
     }
-
     @Override
     public String getSyntax() {
         return "/pvdc dynamic [on/off/info]";
     }
-
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
         if (args.length < 1 || args.length > 2) {
@@ -55,14 +44,15 @@ public class DynamicModeCommand extends SubCommand {
 
                 if (!(Arrays.asList(OPTIONS).contains(args[1]))) {
                     MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+                    return;
                 }
 
-                if (Objects.equals(args[1], "info")) {
+                if (args[1].equalsIgnoreCase("info")) {
                     MessageProcessor.processMessage("dynamic-info", MessageType.SUCCESS, dynamicModeEnabled, commandSender);
                     return;
                 }
 
-                boolean mode = Objects.equals(args[1], "on");
+                boolean mode = args[1].equalsIgnoreCase("on");
 
                 setDynamicMode(mode);
             } else {
@@ -70,7 +60,6 @@ public class DynamicModeCommand extends SubCommand {
             }
         }
     }
-
     public static void setDynamicMode(boolean mode) {
         dynamicModeEnabled = mode;
 

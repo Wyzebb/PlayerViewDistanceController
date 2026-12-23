@@ -6,7 +6,6 @@ import java.util.HashMap;
 
 public class MenuHandlerUtility {
     private static final HashMap<Player, PlayerMenuHandler> playerMenuHandlerMap = new HashMap<>();
-
     public static PlayerMenuHandler getPlayerMenuUtility(Player player) {
         if (!(playerMenuHandlerMap.containsKey(player))) {
             PlayerMenuHandler playerMenuHandler = new PlayerMenuHandler(player);
@@ -16,4 +15,5 @@ public class MenuHandlerUtility {
             return playerMenuHandlerMap.get(player);
         }
     }
+    public static void remove(Player player) { playerMenuHandlerMap.remove(player); }
 }

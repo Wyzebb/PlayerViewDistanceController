@@ -11,6 +11,8 @@ public class UpdateChecker implements Runnable {
     private static boolean experimental = false;
     private static String latest = "";
     private static String pluginVersion = "";
+    /** Returns the run value.
+    */
 
     @Override
     public void run() {
@@ -52,18 +54,30 @@ public class UpdateChecker implements Runnable {
         }
     }
 
+    /** Returns the isUpToDate value.
+     * @return the result of this operation
+     */
     public static boolean isUpToDate() {
         return upToDate;
     }
 
+    /** Returns the isExperimental value.
+     * @return the result of this operation
+     */
     public static boolean isExperimental() {
         return experimental;
     }
 
+    /** Returns the getLatestVersion value.
+     * @return the result of this operation
+     */
     public static String getLatestVersion() {
         return latest;
     }
 
+    /** Returns the getPluginVersion value.
+     * @return the result of this operation
+     */
     public static String getPluginVersion() {
         return pluginVersion;
     }

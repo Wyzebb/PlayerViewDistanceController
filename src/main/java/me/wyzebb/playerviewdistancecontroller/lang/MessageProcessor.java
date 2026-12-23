@@ -17,6 +17,8 @@ public class MessageProcessor {
         loadColors();
     }
 
+    /** Performs the loadColors operation.
+     */
     public static void loadColors() {
         prefix = plugin.getPluginConfig().getPrefix();
         colour = plugin.getPluginConfig().getColor();
@@ -24,9 +26,15 @@ public class MessageProcessor {
         successColour = plugin.getPluginConfig().getSuccessColor();
     }
 
+    /** Performs the processMessage operation.
+     * @param langPath parameter used by this operation
+     * @param type parameter used by this operation
+     * @param target parameter used by this operation
+     * @param amount parameter used by this operation
+     * @param sendTo parameter used by this operation
+     */
     public static void processMessage(String langPath, MessageType type, OfflinePlayer target, int amount, CommandSender sendTo) {
-        LanguageManager languageManager = plugin.getLanguageManager();
-        FileConfiguration langConfig = languageManager.getLanguageFile();
+        FileConfiguration langConfig = plugin.getMessagesConfig();
 
         if (sendTo instanceof Player) {
             final String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
@@ -45,9 +53,14 @@ public class MessageProcessor {
         }
     }
 
+    /** Performs the processMessage operation.
+     * @param langPath parameter used by this operation
+     * @param type parameter used by this operation
+     * @param amount parameter used by this operation
+     * @param sendTo parameter used by this operation
+     */
     public static void processMessage(String langPath, MessageType type, int amount, CommandSender sendTo) {
-        LanguageManager languageManager = plugin.getLanguageManager();
-        FileConfiguration langConfig = languageManager.getLanguageFile();
+        FileConfiguration langConfig = plugin.getMessagesConfig();
 
         if (sendTo instanceof Player) {
             final String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
@@ -66,9 +79,14 @@ public class MessageProcessor {
         }
     }
 
+    /** Performs the processMessage operation.
+     * @param langPath parameter used by this operation
+     * @param type parameter used by this operation
+     * @param pingMode parameter used by this operation
+     * @param sendTo parameter used by this operation
+     */
     public static void processMessage(String langPath, MessageType type, boolean pingMode, CommandSender sendTo) {
-        LanguageManager languageManager = plugin.getLanguageManager();
-        FileConfiguration langConfig = languageManager.getLanguageFile();
+        FileConfiguration langConfig = plugin.getMessagesConfig();
 
         if (sendTo instanceof Player) {
             String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
@@ -87,9 +105,13 @@ public class MessageProcessor {
         }
     }
 
+    /** Performs the processMessage operation.
+     * @param langPath parameter used by this operation
+     * @param type parameter used by this operation
+     * @param sendTo parameter used by this operation
+     */
     public static void processMessage(String langPath, MessageType type, CommandSender sendTo) {
-        LanguageManager languageManager = plugin.getLanguageManager();
-        FileConfiguration langConfig = languageManager.getLanguageFile();
+        FileConfiguration langConfig = plugin.getMessagesConfig();
 
         if (sendTo instanceof Player) {
             String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");
@@ -108,9 +130,15 @@ public class MessageProcessor {
         }
     }
 
+    /** Performs the processMessage operation.
+     * @param langPath parameter used by this operation
+     * @param type parameter used by this operation
+     * @param chunks parameter used by this operation
+     * @param maxChunks parameter used by this operation
+     * @param sendTo parameter used by this operation
+     */
     public static void processMessage(String langPath, MessageType type, int chunks, int maxChunks, CommandSender sendTo) {
-        LanguageManager languageManager = plugin.getLanguageManager();
-        FileConfiguration langConfig = languageManager.getLanguageFile();
+        FileConfiguration langConfig = plugin.getMessagesConfig();
 
         if (sendTo instanceof Player) {
             String msg = getColouredPrefix(type) + langConfig.getString(langPath, "Message key '" + langPath + "' not found!");

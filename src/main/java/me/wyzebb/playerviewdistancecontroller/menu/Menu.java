@@ -13,19 +13,13 @@ import java.util.List;
 public abstract class Menu implements InventoryHolder {
     protected PlayerMenuHandler playerMenuHandler;
     protected Inventory inventory;
-
     public Menu(PlayerMenuHandler playerMenuHandler) {
         this.playerMenuHandler = playerMenuHandler;
     }
-
     public abstract String getTitle();
-
     public abstract int getTotalSlots();
-
     public abstract void handleMenu(InventoryClickEvent e);
-
     public abstract void setMenuItems();
-
     public void open() {
         inventory = Bukkit.createInventory(this, getTotalSlots(), getTitle());
 
@@ -39,12 +33,11 @@ public abstract class Menu implements InventoryHolder {
     public Inventory getInventory() {
         return inventory;
     }
-
     public ItemStack makeItem(Material material, String displayName, String lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta itemMeta = item.getItemMeta();
         itemMeta.setDisplayName(displayName);
-        itemMeta.setLore(List.of(lore));
+        itemMeta.setLore(lore == null || lore.isEmpty() ? List.of() : List.of(lore));
         item.setItemMeta(itemMeta);
         return item;
     }

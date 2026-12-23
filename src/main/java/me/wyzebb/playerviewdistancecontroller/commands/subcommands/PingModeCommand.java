@@ -3,41 +3,28 @@ package me.wyzebb.playerviewdistancecontroller.commands.subcommands;
 import me.wyzebb.playerviewdistancecontroller.data.Storage;
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
-import me.wyzebb.playerviewdistancecontroller.lang.LanguageManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
-import java.util.Objects;
-
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
 public class PingModeCommand extends SubCommand {
-
-    private final LanguageManager languageManager;
-
-    public PingModeCommand() {
-        this.languageManager = plugin.getLanguageManager();
-    }
 
     @Override
     public String getName() {
         return "ping";
     }
-
     @Override
     public String getDescription() {
-        return languageManager.getLanguageFile().getString("ping-cmd-description");
+        return plugin.getMessagesConfig().getString("ping-cmd-description");
     }
-
     @Override
     public String getSyntax() {
         return "/pvdc ping [on/off/info] [player]";
     }
-
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
         if (args.length < 1 || args.length > 3) {
@@ -56,32 +43,51 @@ public class PingModeCommand extends SubCommand {
                     return;
                 }
 
-                final String[] OPTIONS = {"on", "off", "info"};
-
-                if (!(Arrays.asList(OPTIONS).contains(args[1]))) {
+                if (!args[1].equalsIgnoreCase("on") && !args[1].equalsIgnoreCase("off") && !args[1].equalsIgnoreCase("info")) {
                     MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+                    return;
                 }
 
-                if (Objects.equals(args[1], "info")) {
+                if (args[1].equalsIgnoreCase("info")) {
                     MessageProcessor.processMessage("ping-info", MessageType.SUCCESS, Storage.isPingMode((Player) commandSender), commandSender);
                     return;
                 }
 
-                boolean mode = Objects.equals(args[1], "on");
+                boolean mode = args[1].equalsIgnoreCase("on");
 
                 setSelfPingMode(commandSender, mode);
 
             } else {
                 String targetName = args[2];
+                if (targetName.equals("*")) {
+                    if (!args[1].equalsIgnoreCase("on") && !args[1].equalsIgnoreCase("off") && !args[1].equalsIgnoreCase("info")) {
+                        MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+                        return;
+                    }
+                    if (args[1].equalsIgnoreCase("info")) {
+                    if (!commandSender.hasPermission("pvdc.ping-mode-set-others") && !(commandSender instanceof org.bukkit.command.ConsoleCommandSender)) {
+                        MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
+                        return;
+                    }
+                        for (Player online : Bukkit.getOnlinePlayers()) MessageProcessor.processMessage("ping-info", MessageType.SUCCESS, Storage.isPingMode(online), commandSender);
+                        return;
+                    }
+                    boolean mode = args[1].equalsIgnoreCase("on");
+                    for (Player online : Bukkit.getOnlinePlayers()) setPingMode(commandSender, mode, online);
+                    return;
+                }
                 Player target = Bukkit.getPlayer(targetName);
 
-                final String[] OPTIONS = {"on", "off", "info"};
-
-                if (!(Arrays.asList(OPTIONS).contains(args[1]))) {
+                if (!args[1].equalsIgnoreCase("on") && !args[1].equalsIgnoreCase("off") && !args[1].equalsIgnoreCase("info")) {
                     MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+                    return;
                 }
 
-                if (Objects.equals(args[1], "info")) {
+                if (args[1].equalsIgnoreCase("info")) {
+                    if (!commandSender.hasPermission("pvdc.ping-mode-set-others") && !(commandSender instanceof org.bukkit.command.ConsoleCommandSender)) {
+                        MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
+                        return;
+                    }
                     if (target != null) {
                         MessageProcessor.processMessage("ping-info", MessageType.SUCCESS, Storage.isPingMode(target), commandSender);
                     } else {
@@ -90,7 +96,7 @@ public class PingModeCommand extends SubCommand {
                     return;
                 }
 
-                boolean mode = Objects.equals(args[1], "on");
+                boolean mode = args[1].equalsIgnoreCase("on");
 
                 if (target == null) {
                     MessageProcessor.processMessage("not-offline-cmd", MessageType.ERROR, 0, commandSender);
@@ -102,7 +108,6 @@ public class PingModeCommand extends SubCommand {
             }
         }
     }
-
     public static void setSelfPingMode(CommandSender commandSender, boolean pingMode) {
         if (plugin.getPingOptimiserConfig().getBoolean("enabled")) {
             if (commandSender.hasPermission("pvdc.ping-mode-set-self")) {
@@ -122,7 +127,6 @@ public class PingModeCommand extends SubCommand {
             MessageProcessor.processMessage("ping-mode-disabled", MessageType.ERROR, commandSender);
         }
     }
-
     public static void setPingMode(CommandSender commandSender, boolean pingMode, Player target) {
         if (plugin.getPingOptimiserConfig().getBoolean("enabled")) {
             if (commandSender.hasPermission("pvdc.ping-mode-set-others")) {

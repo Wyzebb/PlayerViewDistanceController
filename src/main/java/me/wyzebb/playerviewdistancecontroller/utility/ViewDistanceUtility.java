@@ -13,35 +13,77 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
  * Provides centralized view distance calculation and application logic.
  */
 public class ViewDistanceUtility {
-    
+
     /**
-     * Result container for view distance operations
-     */
-    public static class ViewDistanceResult {
-        private final int viewDistance;
-        private final int simulationDistance;
-        private final boolean wasOptimized;
-        private final boolean wasClientLimited;
-        private final boolean wasPermissionLimited;
-        private final boolean wasAfkLimited;
-        
-        public ViewDistanceResult(int viewDistance, int simulationDistance, boolean wasOptimized, 
-                                boolean wasClientLimited, boolean wasPermissionLimited, boolean wasAfkLimited) {
-            this.viewDistance = viewDistance;
-            this.simulationDistance = simulationDistance;
-            this.wasOptimized = wasOptimized;
-            this.wasClientLimited = wasClientLimited;
-            this.wasPermissionLimited = wasPermissionLimited;
-            this.wasAfkLimited = wasAfkLimited;
+         * Result container for view distance operations
+         */
+        public record ViewDistanceResult(int viewDistance, int simulationDistance, boolean wasOptimized,
+                                         boolean wasClientLimited, boolean wasPermissionLimited, boolean wasAfkLimited) {
+        /**
+         * Creates a result describing an applied view distance calculation.
+         *
+         * @param viewDistance         parameter used by this operation
+         * @param simulationDistance   parameter used by this operation
+         * @param wasOptimized         parameter used by this operation
+         * @param wasClientLimited     parameter used by this operation
+         * @param wasPermissionLimited parameter used by this operation
+         * @param wasAfkLimited        parameter used by this operation
+         */
+        public ViewDistanceResult {
         }
-        
-        public int getViewDistance() { return viewDistance; }
-        public int getSimulationDistance() { return simulationDistance; }
-        public boolean wasOptimized() { return wasOptimized; }
-        public boolean wasClientLimited() { return wasClientLimited; }
-        public boolean wasPermissionLimited() { return wasPermissionLimited; }
-        public boolean wasAfkLimited() { return wasAfkLimited; }
-    }
+            /**
+            * Returns the getViewDistance value.
+            */
+            @Override
+            public int viewDistance() {
+                return viewDistance;
+            }
+            /**
+            * Returns the getSimulationDistance value.
+            *
+            * @return the result of this operation
+            */
+            @Override
+            public int simulationDistance() {
+                return simulationDistance;
+            }
+            /**
+            * Returns the wasOptimized value.
+            *
+            * @return the result of this operation
+            */
+            @Override
+            public boolean wasOptimized() {
+                return wasOptimized;
+            }
+            /**
+            * Returns the wasClientLimited value.
+            *
+            * @return the result of this operation
+            */
+            @Override
+            public boolean wasClientLimited() {
+                return wasClientLimited;
+            }
+            /**
+            * Returns the wasPermissionLimited value.
+            *
+            * @return the result of this operation
+            */
+            @Override
+            public boolean wasPermissionLimited() {
+                return wasPermissionLimited;
+            }
+            /**
+            * Returns the wasAfkLimited value.
+            *
+            * @return the result of this operation
+            */
+            @Override
+            public boolean wasAfkLimited() {
+                return wasAfkLimited;
+            }
+        }
     
     /**
      * Comprehensive view distance calculation using context object
@@ -139,11 +181,15 @@ public class ViewDistanceUtility {
      */
     private static void applyViewDistanceToPlayer(Player player, int viewDistance) {
         try {
+            int previousDistance = player.getViewDistance();
             player.setViewDistance(viewDistance);
             
             // Apply simulation distance if sync is enabled
             if (isSimulationSyncEnabled()) {
                 player.setSimulationDistance(calculateSimulationDistance(viewDistance));
+            }
+            if (previousDistance != viewDistance) {
+                plugin.getServer().getPluginManager().callEvent(new me.wyzebb.playerviewdistancecontroller.events.PlayerViewDistanceChangeEvent(player, previousDistance, viewDistance));
             }
         } catch (Exception e) {
             plugin.getLogger().severe("Failed to apply view distance for player " + player.getName() + 
@@ -187,7 +233,7 @@ public class ViewDistanceUtility {
         }
         
         Player player = context.getPlayer();
-        int appliedDistance = result.getViewDistance();
+        int appliedDistance = result.viewDistance();
         int permissionMaxDistance = context.getPermissionMaxDistance();
         boolean wasPermissionLimited = result.wasPermissionLimited();
         

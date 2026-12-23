@@ -34,12 +34,12 @@ permissions:
     description: Allows you to change the max view distance of other players
     default: op
 
-  pvdc.set-self:
-    description: Allows you to change your own max view distance
+  pvdc.reload:
+    description: Reload PVDC configuration
     default: op
 
-  pvdc.setonline:
-    description: Allows view distance command for all online players
+  pvdc.set-self:
+    description: Allows you to change your own max view distance
     default: op
 
   pvdc.get-others:

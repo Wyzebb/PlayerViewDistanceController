@@ -14,21 +14,17 @@ import org.bukkit.inventory.ItemStack;
 
 public class NumberSelectionMenu extends Menu {
     private final Option option;
-
     public NumberSelectionMenu(PlayerMenuHandler playerMenuHandler, Option option) {
         super(playerMenuHandler);
         this.option = option;
     }
-
     public String getTitle() {
         return "Select Number";
     }
-
     @Override
     public int getTotalSlots() {
         return 18;
     }
-
     @Override
     public void handleMenu(InventoryClickEvent e) {
         final Material material = e.getCurrentItem().getType();
@@ -67,22 +63,31 @@ public class NumberSelectionMenu extends Menu {
 
         } else if (material == Material.BARRIER) {
             // Return to the previous menu
-            new PlayerSelectionMenu(playerMenuHandler).open();
+            if (playerMenuHandler.getWorldId() != null) {
+                new WorldSelectionMenu(playerMenuHandler, option).open();
+            } else {
+                new ActionSelectionMenu(playerMenuHandler).open();
+            }
         } else if (material == Material.LIME_CONCRETE) {
             this.inventory.close();
             Storage.setChunksToWorld(playerMenuHandler.getPlayer(), playerMenuHandler.getWorldId(), option.getName(), currentValue);
 
-            if (e.getWhoClicked() == playerMenuHandler.getTargetPlayer()) {
+            if (e.getWhoClicked() == playerMenuHandler.getTargetPlayer()
+                    && playerMenuHandler.getTargetPlayer().getWorld().getUID().toString().equals(playerMenuHandler.getWorldId())) {
                 final ViewDistanceCalculationContext ctx = ViewDistanceContextFactory.createCommandContext(playerMenuHandler.getTargetPlayer(), currentValue);
-
-                final ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(ctx);
-                final int appliedAmount = result.getViewDistance();
+                final ViewDistanceCalculationContext applyContext = option.getName().equals("vd_admin")
+                        ? ctx
+                        : ViewDistanceContextFactory.createCustomContext(playerMenuHandler.getTargetPlayer())
+                                .withBaseViewDistance(currentValue)
+                                .withSavedViewDistance(currentValue)
+                                .build();
+                final ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(applyContext);
+                final int appliedAmount = result.viewDistance();
 
                 MessageProcessor.processMessage("target-view-distance-change", MessageType.SUCCESS, playerMenuHandler.getTargetPlayer(), appliedAmount, e.getWhoClicked());
             }
         }
     }
-
     @Override
     public void setMenuItems() {
         final ItemStack n1Arrow = makeItem(Material.RED_WOOL, (ChatColor.RED + "-1"), "");

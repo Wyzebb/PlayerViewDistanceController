@@ -11,7 +11,6 @@ public class ChunkOption {
     private final ItemStack item;
     private int value;
     private final Option.OptionType type;
-
     public ChunkOption(String name, Material material, int value, Option.OptionType type) {
         this.name = name;
         this.item = new ItemStack(material);
@@ -20,23 +19,18 @@ public class ChunkOption {
 
         updateLore();
     }
-
     public String getName() {
         return name;
     }
-
     public ItemStack getItem() {
         return item;
     }
-
     public int getValue() {
         return value;
     }
-
     public Option.OptionType getType() {
         return type;
     }
-
     public void setValues(int value) {
         this.value = value;
         updateLore();

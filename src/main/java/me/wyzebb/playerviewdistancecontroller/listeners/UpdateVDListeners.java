@@ -24,7 +24,6 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 public class UpdateVDListeners implements Listener {
 
     private final MiniMessage mm;
-
     public UpdateVDListeners() {
         this.mm = MiniMessage.miniMessage();
     }
@@ -67,7 +66,7 @@ public class UpdateVDListeners implements Listener {
                         ViewDistanceCalculationContext afkContext = ViewDistanceContextFactory.createAfkContext(player, afkChunks);
 
                         ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(afkContext);
-                        int appliedAfkChunks = result.getViewDistance();
+                        int appliedAfkChunks = result.viewDistance();
 
                         MessageProcessor.processMessage("afk", MessageType.INFO, appliedAfkChunks, player);
                     } else {

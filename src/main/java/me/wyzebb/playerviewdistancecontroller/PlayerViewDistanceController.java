@@ -2,6 +2,7 @@ package me.wyzebb.playerviewdistancecontroller;
 
 import com.tchristofferson.configupdater.ConfigUpdater;
 import com.tcoded.folialib.FoliaLib;
+import com.tcoded.folialib.wrapper.task.WrappedTask;
 import me.wyzebb.playerviewdistancecontroller.commands.CommandManager;
 import me.wyzebb.playerviewdistancecontroller.config.PluginConfig;
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceCalculationContext;
@@ -12,7 +13,6 @@ import me.wyzebb.playerviewdistancecontroller.integrations.PlaceholderAPIExpansi
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.listeners.*;
 import me.wyzebb.playerviewdistancecontroller.utility.*;
-import me.wyzebb.playerviewdistancecontroller.lang.LanguageManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.state.PlayerState;
 import me.wyzebb.playerviewdistancecontroller.state.PlayerStateManager;
@@ -28,6 +28,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -41,7 +43,7 @@ public final class PlayerViewDistanceController extends JavaPlugin {
 
     private final FoliaLib foliaLib = new FoliaLib(this);
 
-    private LanguageManager languageManager;
+    private FileConfiguration messagesConfig;
 
     public static boolean luckPermsDetected = false;
 
@@ -51,6 +53,12 @@ public final class PlayerViewDistanceController extends JavaPlugin {
     public static boolean pingModeDisabled = true;
 
     private PluginConfig pluginConfig;
+    private long dynamicTaskGeneration;
+    private long pingTaskGeneration;
+    private WrappedTask dynamicTask;
+    private WrappedTask pingTask;
+    /** Performs the onEnable operation.
+    */
 
     @Override
     public void onEnable() {
@@ -67,21 +75,19 @@ public final class PlayerViewDistanceController extends JavaPlugin {
         File configFile = new File(getDataFolder(), "config.yml");
         File dynamicConfigFile = new File(getDataFolder(), "dynamic-mode.yml");
         File pingConfigFile = new File(getDataFolder(), "ping-mode.yml");
+        File messagesFile = new File(getDataFolder(), "messages.yml");
 
         try {
-            if (!configFile.exists()) configFile.createNewFile();
-            if (!dynamicConfigFile.exists()) dynamicConfigFile.createNewFile();
-            if (!pingConfigFile.exists()) pingConfigFile.createNewFile();
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to create config files!");
-        }
-
-        try {
+            if (!dynamicConfigFile.exists()) saveResource("dynamic-mode.yml", false);
+            if (!pingConfigFile.exists()) saveResource("ping-mode.yml", false);
+            prepareMessagesFile(messagesFile);
             ConfigUpdater.update(plugin, "config.yml", configFile);
             ConfigUpdater.update(plugin, "dynamic-mode.yml", dynamicConfigFile, "mspt");
             ConfigUpdater.update(plugin, "ping-mode.yml", pingConfigFile, "pings");
-        } catch (IOException e) {
-            plugin.getLogger().severe("Failed to update config files!");
+            ConfigUpdater.update(plugin, "messages.yml", messagesFile);
+        } catch (Exception e) {
+            getLogger().severe("Failed to update configuration files: " + e.getMessage());
+            e.printStackTrace();
         }
 
         reloadConfig();
@@ -99,9 +105,9 @@ public final class PlayerViewDistanceController extends JavaPlugin {
 
         int pluginId = 24498;
         Metrics metrics = new Metrics(this, pluginId);
-        metrics.addCustomChart(new SimplePie("used_language", () -> getPluginConfig().getLanguage()));
+        metrics.addCustomChart(new SimplePie("message_file", () -> "messages.yml"));
 
-        languageManager = new LanguageManager();
+        messagesConfig = YamlConfiguration.loadConfiguration(messagesFile);
 
         // Database init
         Database.getInstance().load();
@@ -167,27 +173,38 @@ public final class PlayerViewDistanceController extends JavaPlugin {
         }
     }
 
+    /** Returns the getPingOptimiserConfig value.
+     * @return the result of this operation
+     */
     public FileConfiguration getPingOptimiserConfig() {
         return this.pingOptimiserConfig;
     }
 
+    /** Returns the getDynamicModeConfig value.
+     * @return the result of this operation
+     */
     public FileConfiguration getDynamicModeConfig() {
         return this.dynamicModeConfig;
     }
 
-    public LanguageManager getLanguageManager() {
-        return languageManager;
-    }
-
+    /** Returns the getStateManager value.
+     * @return the result of this operation
+     */
     public PlayerStateManager getStateManager() {
         return stateManager;
     }
 
+    /** Returns the getFoliaLib value.
+     * @return the result of this operation
+     */
     public FoliaLib getFoliaLib() {
         return foliaLib;
     }
 
 
+    /** Performs the updateLastMoved operation.
+     * @param player parameter used by this operation
+     */
     public void updateLastMoved(Player player) {
         final UUID playerId = player.getUniqueId();
 
@@ -223,16 +240,37 @@ public final class PlayerViewDistanceController extends JavaPlugin {
     }
 
     private void startPingOptimiser() {
+        cancelPingTask();
+        final long generation = ++pingTaskGeneration;
         pingModeDisabled = false;
-        foliaLib.getScheduler().runTimer(PingModeHandler::optimisePingPerPlayer, 0, getPingOptimiserConfig().getInt("interval"));
+        long interval = Math.max(1, getPingOptimiserConfig().getLong("interval", 20));
+        pingTask = foliaLib.getScheduler().runTimer(() -> { if (generation == pingTaskGeneration && !pingModeDisabled) PingModeHandler.optimisePingPerPlayer(); }, 0, interval);
     }
 
+    /** Performs the startDynamicMode operation.
+     */
     public void startDynamicMode() {
+        cancelDynamicTask();
+        final long generation = ++dynamicTaskGeneration;
         DynamicModeHandler.checkServerMSPT();
-        foliaLib.getScheduler().runTimer(DynamicModeHandler::checkServerMSPT, 0, getDynamicModeConfig().getInt("interval"));
+        long interval = Math.max(1, getDynamicModeConfig().getLong("interval", 20));
+        dynamicTask = foliaLib.getScheduler().runTimer(() -> { if (generation == dynamicTaskGeneration && dynamicModeEnabled) DynamicModeHandler.checkServerMSPT(); }, 0, interval);
     }
 
+    private void cancelDynamicTask() {
+        dynamicTaskGeneration++;
+        if (dynamicTask != null) { dynamicTask.cancel(); dynamicTask = null; }
+    }
+
+    private void cancelPingTask() {
+        pingTaskGeneration++;
+        if (pingTask != null) { pingTask.cancel(); pingTask = null; }
+    }
+
+    /** Performs the stopDynamicMode operation.
+     */
     public void stopDynamicMode() {
+        cancelDynamicTask();
         for (Player player: Bukkit.getOnlinePlayers()) {
             // Build context for stopping dynamic mode using factory
             ViewDistanceCalculationContext context = ViewDistanceContextFactory.createStopDynamicModeContext(player);
@@ -241,7 +279,10 @@ public final class PlayerViewDistanceController extends JavaPlugin {
         }
     }
 
+    /** Performs the stopPingMode operation.
+     */
     public void stopPingMode() {
+        cancelPingTask();
         pingModeDisabled = true;
         for (Player player: Bukkit.getOnlinePlayers()) {
             // Build context for stopping ping mode using factory
@@ -272,12 +313,14 @@ public final class PlayerViewDistanceController extends JavaPlugin {
                 ViewDistanceCalculationContext context = ViewDistanceContextFactory.createAfkContext(player, afkChunks);
 
                 ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(context);
-                int appliedAfkChunks = result.getViewDistance();
+                int appliedAfkChunks = result.viewDistance();
 
                 MessageProcessor.processMessage("afk", MessageType.INFO, appliedAfkChunks, player);
             }
         }
     }
+    /** Performs the onDisable operation.
+    */
 
     @Override
     public void onDisable() {
@@ -305,7 +348,40 @@ public final class PlayerViewDistanceController extends JavaPlugin {
         getLogger().info("Plugin shut down!");
     }
 
+    /** Returns the getPluginConfig value.
+     * @return the result of this operation
+     */
+    /** Returns the loaded message configuration. */
+    public FileConfiguration getMessagesConfig() { return messagesConfig; }
+
     public PluginConfig getPluginConfig() {
         return pluginConfig;
+    }
+
+    /** Reloads the plugin's configuration files and refreshes config-backed services. */
+    public void reloadPluginConfiguration() {
+        reloadConfig();
+        pluginConfig = new PluginConfig(getConfig());
+        File dynamicFile = new File(getDataFolder(), "dynamic-mode.yml");
+        File pingFile = new File(getDataFolder(), "ping-mode.yml");
+        dynamicModeConfig = YamlConfiguration.loadConfiguration(dynamicFile);
+        pingOptimiserConfig = YamlConfiguration.loadConfiguration(pingFile);
+        dynamicModeEnabled = dynamicModeConfig.getBoolean("enabled", false);
+        if (dynamicModeEnabled) startDynamicMode(); else stopDynamicMode();
+        if (pingOptimiserConfig.getBoolean("enabled", false)) startPingOptimiser(); else stopPingMode();
+        messagesConfig = YamlConfiguration.loadConfiguration(new File(getDataFolder(), "messages.yml"));
+        MessageProcessor.loadColors();
+        getServer().getPluginManager().callEvent(new me.wyzebb.playerviewdistancecontroller.events.PVDCReloadEvent());
+    }
+
+    private void prepareMessagesFile(File messagesFile) throws IOException {
+        if (messagesFile.exists()) return;
+        final File legacyFile = new File(getDataFolder(), "lang/en_US.yml");
+        if (legacyFile.isFile()) {
+            Files.copy(legacyFile.toPath(), messagesFile.toPath());
+            getLogger().info("Migrated lang/en_US.yml to messages.yml");
+        } else {
+            saveResource("messages.yml", false);
+        }
     }
 }

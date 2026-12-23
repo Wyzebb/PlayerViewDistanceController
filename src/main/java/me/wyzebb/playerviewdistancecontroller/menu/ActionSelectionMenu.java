@@ -24,10 +24,13 @@ public class ActionSelectionMenu extends Menu {
 
     @Override
     public void handleMenu(InventoryClickEvent e) {
-        if (Option.OptionType.valueOf(e.getCurrentItem().getItemMeta().getLore().getLast()) == Option.OptionType.INTEGER) {
+        if (e.getSlot() < 0 || e.getSlot() >= 2) return;
+
+        if (getOptions().get(e.getSlot()).getType() == Option.OptionType.INTEGER) {
             if (plugin.getPluginConfig().isWorldIndependent()) {
-                new WorldSelectionMenu(playerMenuHandler, getOptions().get(e.getSlot()));
+                new WorldSelectionMenu(playerMenuHandler, getOptions().get(e.getSlot())).open();
             } else {
+                playerMenuHandler.setWorldId("DEFAULT");
                 final int chunks = Storage.getColumn(
                         playerMenuHandler.getPlayer(),
                         e.getCurrentItem().getItemMeta().getDisplayName()

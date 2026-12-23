@@ -14,6 +14,9 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 
 public class SendHelpMsgUtility {
 
+    /** Performs the sendHelpMessage operation.
+     * @param commandSender parameter used by this operation
+     */
     public static void sendHelpMessage(CommandSender commandSender) {
         ArrayList<String> lines = getContent();
 

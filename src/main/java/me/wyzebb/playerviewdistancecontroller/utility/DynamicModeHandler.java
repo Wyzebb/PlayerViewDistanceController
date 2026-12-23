@@ -16,6 +16,8 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 
 public class DynamicModeHandler {
 
+    /** Performs the checkServerMSPT operation.
+     */
     public static void checkServerMSPT() {
         if (dynamicModeEnabled) {
             int chunksToReduceBy = checkChunksToReduceBy();
@@ -47,7 +49,7 @@ public class DynamicModeHandler {
                         .build();
 
                     ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(context);
-                    int actualOptimisedChunks = result.getViewDistance();
+                    int actualOptimisedChunks = result.viewDistance();
 
                     if (actualOptimisedChunks != maxAllowed) {
                         MessageProcessor.processMessage("dynamic-mode-reduced", MessageType.SUCCESS, player);
@@ -57,6 +59,9 @@ public class DynamicModeHandler {
         }
     }
 
+    /** Performs the checkChunksToReduceBy operation.
+     * @return the result of this operation
+     */
     public static int checkChunksToReduceBy() {
         double MSPT = Bukkit.getServer().getAverageTickTime();
         Set<String> keys = Objects.requireNonNull(plugin.getDynamicModeConfig().getConfigurationSection("mspt")).getKeys(false);

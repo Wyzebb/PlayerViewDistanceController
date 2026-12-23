@@ -24,6 +24,9 @@ public class PlayerStateManager {
         private long lastActivityTime;
         private long stateChangeTime;
         
+    /** Creates state information for the supplied initial state.
+     * @param state parameter used by this operation
+     */
         public PlayerStateInfo(PlayerState state) {
             this.state = state;
             this.lastActivityTime = System.currentTimeMillis();
@@ -31,6 +34,9 @@ public class PlayerStateManager {
         }
     }
     
+    /** Creates an instance.
+     * @param plugin parameter used by this operation
+     */
     public PlayerStateManager(PlayerViewDistanceController plugin) {
         this.plugin = plugin;
     }

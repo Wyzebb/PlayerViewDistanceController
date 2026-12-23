@@ -22,7 +22,6 @@ public class LuckPermsListeners {
     private final LuckPerms luckPerms;
     private boolean messaged = false;
     private final FoliaLib foliaLib = new FoliaLib(plugin);
-
     public LuckPermsListeners(LuckPerms luckPerms) {
         this.luckPerms = luckPerms;
     }
@@ -41,7 +40,6 @@ public class LuckPermsListeners {
             }
         }
     }
-
     public void register() {
         EventBus eventBus = this.luckPerms.getEventBus();
 

@@ -14,7 +14,6 @@ public class Option {
     private final ItemStack item;
     private Map<String, Integer> values;
     private final OptionType type;
-
     public Option(String name, Material material, Map<String, Integer> values, OptionType type) {
         this.name = name;
         this.item = new ItemStack(material);
@@ -28,28 +27,22 @@ public class Option {
 
         updateLore();
     }
-
     public String getName() {
         return name;
     }
-
     public ItemStack getItem() {
         return item;
     }
-
     public Map<String, Integer> getValues() {
         return values;
     }
-
     public OptionType getType() {
         return type;
     }
-
     public void setValues(HashMap<String, Integer> values) {
         this.values = values;
         updateLore();
     }
-
     public ItemStack createCurrentValueItem(int currentValue) {
         final ItemStack currentValueItem = item.clone();
         currentValueItem.setAmount(currentValue);

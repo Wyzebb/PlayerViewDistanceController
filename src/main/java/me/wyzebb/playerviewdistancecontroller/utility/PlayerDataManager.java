@@ -22,6 +22,7 @@ public class PlayerDataManager {
      * @param player The player whose data should be reset
      */
     public static void resetPlayerData(OfflinePlayer player) {
+        plugin.getServer().getPluginManager().callEvent(new me.wyzebb.playerviewdistancecontroller.events.PlayerPreferenceResetEvent(player));
         final String worldId = player.isOnline() ? (plugin.getPluginConfig().isWorldIndependent() ? ((Player) player).getWorld().getUID().toString() : "DEFAULT") : "DEFAULT";
         
         Storage.setChunks(player, worldId, ClampAmountUtility.getMaxPossible());

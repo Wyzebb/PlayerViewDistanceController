@@ -2,7 +2,6 @@ package me.wyzebb.playerviewdistancecontroller.commands.subcommands;
 
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.utility.PlayerDataManager;
-import me.wyzebb.playerviewdistancecontroller.lang.LanguageManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -14,27 +13,18 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 
 public class GetCommand extends SubCommand {
 
-    private final LanguageManager languageManager;
-
-    public GetCommand() {
-        this.languageManager = plugin.getLanguageManager();
-    }
-
     @Override
     public String getName() {
         return "get";
     }
-
     @Override
     public String getDescription() {
-        return languageManager.getLanguageFile().getString("get-cmd-description");
+        return plugin.getMessagesConfig().getString("get-cmd-description");
     }
-
     @Override
     public String getSyntax() {
         return "/pvdc get [player]";
     }
-
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
         if (args.length < 1 || args.length > 2) {
@@ -49,9 +39,14 @@ public class GetCommand extends SubCommand {
 
             } else {
                 String targetName = args[1];
+                if (targetName.equals("*")) {
+                    if (!commandSender.hasPermission("pvdc.get-others") && !(commandSender instanceof ConsoleCommandSender)) { MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender); return; }
+                    for (Player online : Bukkit.getOnlinePlayers()) MessageProcessor.processMessage("view-distance-get", MessageType.INFO, online, PlayerDataManager.getCurrentViewDistance(online), commandSender);
+                    return;
+                }
                 OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
 
-                if (commandSender == target) {
+                if (commandSender instanceof Player senderPlayer && senderPlayer.getUniqueId().equals(target.getUniqueId())) {
                     sendToSelf(commandSender);
                 } else {
                     if (commandSender.hasPermission("pvdc.get-others") || commandSender instanceof ConsoleCommandSender) {

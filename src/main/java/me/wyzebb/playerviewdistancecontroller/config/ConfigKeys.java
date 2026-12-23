@@ -25,7 +25,6 @@ public final class ConfigKeys {
     public static final String AFK_VOID_WORLD = "afk-void-world";
 
     // Message Settings
-    public static final String LANGUAGE = "language";
     public static final String MSG_ON_JOIN = "msg-on-join";
     public static final String MSG_ON_JOIN_MAX = "msg-on-join-max";
     public static final String MSG_ON_JOIN_MAX_VIEW = "msg-on-join-max-view";

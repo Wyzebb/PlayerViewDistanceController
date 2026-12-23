@@ -1,5 +1,3 @@
-language: "en_US"
-
 # Prefixes and colours added to every PVDC message
 prefix: "§l(!)"
 info-color: "§e"

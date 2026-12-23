@@ -8,41 +8,41 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.UUID;
 
 public class WorldSelectionMenu extends PaginatedMenu {
     private final Option option;
-
     public WorldSelectionMenu(PlayerMenuHandler playerMenuHandler, Option option) {
         super(playerMenuHandler);
         this.option = option;
+        this.maxItemsPerPage = 18;
     }
-
     public String getTitle() {
         return "Select World";
     }
-
     @Override
     public int getTotalSlots() {
         return 27;
     }
-
     @Override
     public void handleMenu(InventoryClickEvent e) {
-        if (e.getCurrentItem().getType() == Material.LIME_WOOL) {
-            e.getWhoClicked().closeInventory();
-            playerMenuHandler.setWorldId(Bukkit.getWorld(e.getCurrentItem().getItemMeta().getDisplayName()).getUID().toString());
-
-            playerMenuHandler.setCurrentValue(option.getValues().get(e.getCurrentItem().getItemMeta().getDisplayName()));
+        if (e.getCurrentItem().getType() == Material.LIME_WOOL && e.getCurrentItem().getItemMeta().hasLore()) {
+            String worldId = e.getCurrentItem().getItemMeta().getLore().get(0);
+            playerMenuHandler.setWorldId(worldId);
+            playerMenuHandler.setCurrentValue(option.getValues().getOrDefault(worldId, 0));
             new NumberSelectionMenu(playerMenuHandler, option).open();
         } else if (e.getCurrentItem().getType() == Material.DARK_OAK_BUTTON) {
             String displayName = ChatColor.stripColor(e.getCurrentItem().getItemMeta().getDisplayName());
-            if (displayName.equals("Back")) {
-                e.getWhoClicked().closeInventory();
-                new ActionSelectionMenu(playerMenuHandler).open();
+
+            switch (displayName) {
+                case "Back" -> {
+                    if (page > 0) showPage(page - 1, Storage.getWorlds(playerMenuHandler.getPlayer()).size());
+                }
+                case "Next" -> showPage(page + 1, Storage.getWorlds(playerMenuHandler.getPlayer()).size());
+                case "Close" -> e.getWhoClicked().closeInventory();
             }
         }
     }
-
     @Override
     public void setMenuItems() {
         addPageControls();
@@ -52,7 +52,11 @@ public class WorldSelectionMenu extends PaginatedMenu {
             slotI = getMaxItemsPerPage() * page + i;
             if (slotI >= options.size()) break;
 
-            inventory.setItem(i, makeItem(Material.LIME_WOOL, options.get(i).getName(), "Click to select"));
+            String id = options.get(i).getName();
+            String label;
+            try { label = Bukkit.getWorld(UUID.fromString(id)) == null ? id : Bukkit.getWorld(UUID.fromString(id)).getName(); }
+            catch (IllegalArgumentException ignored) { label = id; }
+            inventory.setItem(i, makeItem(Material.LIME_WOOL, label, id));
         }
     }
 

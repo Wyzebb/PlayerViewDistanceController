@@ -2,7 +2,6 @@ package me.wyzebb.playerviewdistancecontroller.commands.subcommands;
 
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.utility.PlayerDataManager;
-import me.wyzebb.playerviewdistancecontroller.lang.LanguageManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -14,27 +13,18 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 
 public class ResetCommand extends SubCommand {
 
-    private final LanguageManager languageManager;
-
-    public ResetCommand() {
-        this.languageManager = plugin.getLanguageManager();
-    }
-
     @Override
     public String getName() {
         return "reset";
     }
-
     @Override
     public String getDescription() {
-        return languageManager.getLanguageFile().getString("reset-cmd-description");
+        return plugin.getMessagesConfig().getString("reset-cmd-description");
     }
-
     @Override
     public String getSyntax() {
         return "/pvdc reset [player]";
     }
-
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
         if (args.length < 1 || args.length > 2) {
@@ -49,9 +39,14 @@ public class ResetCommand extends SubCommand {
 
             } else {
                 final String targetName = args[1];
+                if (targetName.equals("*")) {
+                    if (!commandSender.hasPermission("pvdc.reset-others") && !(commandSender instanceof ConsoleCommandSender)) { MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender); return; }
+                    for (Player online : Bukkit.getOnlinePlayers()) { PlayerDataManager.resetPlayerData(online); MessageProcessor.processMessage("reset", MessageType.SUCCESS, online, 0, commandSender); }
+                    return;
+                }
                 final OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
 
-                if (commandSender == target) {
+                if (commandSender instanceof Player senderPlayer && senderPlayer.getUniqueId().equals(target.getUniqueId())) {
                     resetSelf(commandSender);
                 } else {
                     if (commandSender.hasPermission("pvdc.reset-others") || commandSender instanceof ConsoleCommandSender) {

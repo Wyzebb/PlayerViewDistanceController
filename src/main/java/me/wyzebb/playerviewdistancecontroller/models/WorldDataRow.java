@@ -22,6 +22,10 @@ public final class WorldDataRow {
         this.updatedAt = updatedAt;
     }
 
+    /** Returns the fromResultSet value.
+     * @param resultSet parameter used by this operation
+     * @return the result of this operation
+     */
     public static WorldDataRow fromResultSet(ResultSet resultSet) throws SQLException {
         return new WorldDataRow(
                 UUID.fromString(resultSet.getString("player_uuid")),
@@ -33,30 +37,51 @@ public final class WorldDataRow {
         );
     }
 
+    /** Returns the toString value.
+     * @return the result of this operation
+     */
     public String toString() {
         return "Data for " + playerUUID + " for world " + world + ": vd " + vd + ", vd_admin " + vdAdmin + ", createdAt " + createdAt + ", updatedAt " + updatedAt + ", updatedAt " + createdAt;
     }
 
+    /** Returns the getPlayerUUID value.
+     * @return the result of this operation
+     */
     public UUID getPlayerUUID() {
         return playerUUID;
     }
 
+    /** Returns the getWorld value.
+     * @return the result of this operation
+     */
     public String getWorld() {
         return world;
     }
 
+    /** Returns the getVd value.
+     * @return the result of this operation
+     */
     public int getVd() {
         return vd;
     }
 
+    /** Returns the getVdAdmin value.
+     * @return the result of this operation
+     */
     public int getVdAdmin() {
         return vdAdmin;
     }
 
+    /** Returns the getCreatedAt value.
+     * @return the result of this operation
+     */
     public Timestamp getCreatedAt() {
         return createdAt;
     }
 
+    /** Returns the getUpdatedAt value.
+     * @return the result of this operation
+     */
     public Timestamp getUpdatedAt() {
         return updatedAt;
     }

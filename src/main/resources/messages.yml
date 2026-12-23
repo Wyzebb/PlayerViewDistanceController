@@ -5,24 +5,21 @@ not-max: "Your view distance is set to {chunks}. Use /pvdc <chunks> to alter thi
 self-view-distance-change: "You changed your maximum view distance to {chunks} chunks"
 sender-view-distance-change: "{target-player}'s maximum view distance was changed to {chunks} chunks"
 target-view-distance-change: "Your maximum view distance has been changed to {chunks} chunks"
-
-reset: "You reset {target-player}'s saved view distance!"
-self-reset: "You reset your saved view distance!"
-
-
-
-afk: "You're AFK, so your view distance has been restricted to {chunks} chunks!"
-afk-return: "Your view distance has returned to normal!"
-
-chunks-too-high: "You are only permitted to set your view distance to a maximum of {chunks} chunks!"
-
-
-
 all-online-change: "The maximum view distance of all online players has been set to {chunks} chunks"
 
 view-distance-get: "{target-player}'s maximum view distance is currently set to {chunks} chunks"
 self-view-distance-get: "Your maximum view distance is currently set to {chunks} chunks"
 
+reset: "You reset {target-player}'s saved view distance!"
+self-reset: "You reset your saved view distance!"
+
+
+# AFK
+afk: "You're AFK, so your view distance has been restricted to {chunks} chunks!"
+afk-return: "Your view distance has returned to normal!"
+
+
+# Performance Modes
 ping-mode-change-self: "You turned {mode} ping mode!"
 ping-mode-change-others: "The player's ping mode is now {mode}!"
 ping-mode-change: "Your ping mode is now {mode}!"
@@ -34,8 +31,13 @@ dynamic-mode-change: "Dynamic mode is now {mode}!"
 dynamic-info: "Dynamic mode is turned {mode}!"
 dynamic-mode-reduced: "Your view distance has been reduced by dynamic mode!"
 
+db-header: "Database view for player {target-player}:"
+
+
+# Errors / Warnings
 not-player: "You must be a player to do this!"
 not-offline-cmd: "This command does not currently support offline players!"
+chunks-too-high: "You are only permitted to set your view distance to a maximum of {chunks} chunks!"
 
 no-keys-ping: "There are missing config keys for ping mode. Please contact the server admin!"
 no-keys-dynamic: "There are missing config keys for dynamic mode. Please contact the server admin!"
@@ -43,9 +45,8 @@ no-keys-dynamic: "There are missing config keys for dynamic mode. Please contact
 no-permission: "You do not have permission to execute this command!"
 incorrect-args: "Incorrect arguments - Use /pvdc help for help"
 
-db-header: "Database view for player {target-player}:"
 
-# Command descriptions
+# Commands
 get-cmd-description: "Displays a player's max view distance, excluding AFK and performance mode effects"
 help-cmd-description: "Displays the plugin's help message"
 reset-cmd-description: "Resets a player's max view distance"
@@ -54,3 +55,4 @@ setonline-cmd-description: "Sets the max view distance of all online players"
 ping-cmd-description: "Toggles ping mode"
 dynamic-cmd-description: "Toggles dynamic mode"
 info-cmd-description: "Displays a player's view distance information"
+db-cmd-description: "Displays a player's database information"

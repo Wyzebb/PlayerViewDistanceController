@@ -16,7 +16,6 @@ public class IntegrationManager {
             return false;
         }
     }
-
     public static int getLuckpermsDistance(OfflinePlayer player) {
         try {
             Class.forName("net.luckperms.api.LuckPerms"); // Use reflection to check if LuckPerms is available
@@ -26,7 +25,6 @@ public class IntegrationManager {
             return 32; // Return default distance if LuckPerms is not available
         }
     }
-
     public static boolean initialLuckPermsCheck() {
         try {
             Class.forName("net.luckperms.api.LuckPerms");

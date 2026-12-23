@@ -140,16 +140,17 @@ public class PacketEventsHandler {
      */
     private static class ClientPacketListenerImpl extends PacketListenerAbstract {
         
+    /** Creates the PacketEvents client settings listener.
+     */
         public ClientPacketListenerImpl() {
             super(PacketListenerPriority.NORMAL);
         }
-        
         /**
-         * Handles incoming packets from clients.
-         * Filters for client settings packets and delegates processing.
-         * 
-         * @param event The packet receive event
-         */
+        * Handles incoming packets from clients.
+        * Filters for client settings packets and delegates processing.
+        *
+        * @param event The packet receive event
+        */
         @Override
         public void onPacketReceive(PacketReceiveEvent event) {
             // Check if this is a client settings packet

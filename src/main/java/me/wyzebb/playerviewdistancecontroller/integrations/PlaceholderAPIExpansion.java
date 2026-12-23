@@ -15,17 +15,14 @@ public class PlaceholderAPIExpansion extends PlaceholderExpansion {
     public @NotNull String getIdentifier() {
         return "pvdc";
     }
-
     @Override
     public @NotNull String getAuthor() {
         return "Wyzebb";
     }
-
     @Override
     public @NotNull String getVersion() {
         return "1.0.0";
     }
-
     @Override
     public String onRequest(OfflinePlayer offlinePlayer, @NotNull String params) {
         if (offlinePlayer != null && offlinePlayer.isOnline()) {
@@ -72,7 +69,6 @@ public class PlaceholderAPIExpansion extends PlaceholderExpansion {
 
         return null;
     }
-
     public static void registerHook() {
         new PlaceholderAPIExpansion().register();
     }
