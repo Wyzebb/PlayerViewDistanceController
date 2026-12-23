@@ -11,15 +11,11 @@ libraries:
   - com.mysql:mysql-connector-j:9.5.0
   - org.xerial:sqlite-jdbc:3.50.3.0
 
-dependencies:
-  server:
-    PlaceholderAPI:
-      load: BEFORE
-      required: false
-
 softdepend:
   - LuckPerms
-  - packetevents
+  - PlaceholderAPI
+  - Geyser-Spigot
+  - floodgate
 
 commands:
   pvdc:
@@ -52,6 +48,7 @@ permissions:
 
   pvdc.maxdistance:
     description: Allows max view distance to be set via luckperms eg pvdc.maxdistance.3
+    default: false
 
   pvdc.bypass-maxdistance:
     description: Allows you to bypass any max distances set for you
