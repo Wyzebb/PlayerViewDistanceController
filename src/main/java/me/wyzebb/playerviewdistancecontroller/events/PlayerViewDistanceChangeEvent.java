@@ -22,8 +22,5 @@ public class PlayerViewDistanceChangeEvent extends Event {
     /** @return view distance after the update, in chunks */
     public int getNewDistance() { return newDistance; }
     @Override public @NotNull HandlerList getHandlers() { return HANDLERS; }
-    /** Returns the getHandlerList value.
-     * @return the result of this operation
-     */
     public static HandlerList getHandlerList() { return HANDLERS; }
 }

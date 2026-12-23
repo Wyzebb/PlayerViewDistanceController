@@ -8,8 +8,5 @@ import org.jetbrains.annotations.NotNull;
 public class PVDCReloadEvent extends Event {
     private static final HandlerList HANDLERS = new HandlerList();
     @Override public @NotNull HandlerList getHandlers() { return HANDLERS; }
-    /** Returns the getHandlerList value.
-     * @return the result of this operation
-     */
     public static HandlerList getHandlerList() { return HANDLERS; }
 }

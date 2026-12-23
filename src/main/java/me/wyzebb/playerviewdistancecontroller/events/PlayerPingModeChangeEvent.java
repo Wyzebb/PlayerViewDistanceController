@@ -10,10 +10,7 @@ public class PlayerPingModeChangeEvent extends Event {
     private static final HandlerList HANDLERS = new HandlerList();
     private final Player player;
     private final boolean enabled;
-    /** Creates an instance.
-     * @param player parameter used by this operation
-     * @param enabled parameter used by this operation
-     */
+    /** Creates an event for a player turning ping mode on or off. */
     public PlayerPingModeChangeEvent(Player player, boolean enabled) { this.player = player; this.enabled = enabled; }
     /** @return the affected player */ public Player getPlayer() { return player; }
     /** @return true when ping optimization is enabled */ public boolean isEnabled() { return enabled; }
