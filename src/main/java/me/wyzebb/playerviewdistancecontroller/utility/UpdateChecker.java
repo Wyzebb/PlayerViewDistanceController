@@ -1,84 +1,86 @@
 package me.wyzebb.playerviewdistancecontroller.utility;
 
-import java.io.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
+/** Compares the running version to the latest release. Runs on its own thread. */
 public class UpdateChecker implements Runnable {
-    private static boolean upToDate = false;
-    private static boolean experimental = false;
-    private static String latest = "";
-    private static String pluginVersion = "";
-    /** Returns the run value.
-    */
+    private static final String VERSION_URL = "https://raw.githubusercontent.com/Wyzebb/PlayerViewDistanceController/refs/heads/main/version.txt";
+
+    private static volatile boolean updateAvailable = false;
+    private static volatile String latest = "";
 
     @Override
     public void run() {
-        plugin.getLogger().info("Checking for updates...");
+        final String current = getPluginVersion();
 
-        pluginVersion = plugin.getDescription().getVersion();
-
-        String versionUrl = "https://raw.githubusercontent.com/Wyzebb/PlayerViewDistanceController/refs/heads/main/version.txt";
+        if (isExperimental()) {
+            plugin.getLogger().warning("You are using an experimental version of PVDC. Proceed with caution!");
+            return;
+        }
 
         try {
-            HttpURLConnection connection = (HttpURLConnection) new URL(versionUrl).openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(5000);
-            connection.setReadTimeout(5000);
-
-            if (connection.getResponseCode() == HttpURLConnection.HTTP_OK) {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-                    latest = reader.readLine();
-                }
-
-                if (!pluginVersion.contains("-EXPERIMENTAL")) {
-                    if (pluginVersion.equals(latest)) {
-                        plugin.getLogger().info("Plugin is up to date!");
-                        upToDate = true;
-                    } else {
-                        plugin.getLogger().warning("Plugin is out of date! Please update from v" + pluginVersion + " to v" + latest + "!");
-                    }
-                } else {
-                    plugin.getLogger().warning("You are using an experimental version of PVDC. Proceed with caution!");
-                    experimental = true;
-                    upToDate = true;
-                }
+            final String version = fetchLatestVersion();
+            if (compareVersions(version, current) > 0) {
+                latest = version;
+                updateAvailable = true;
+                plugin.getLogger().warning("Plugin is out of date! Please update from v" + current + " to v" + version + "!");
             } else {
-                plugin.getLogger().warning("Unable to check for updates! HTTP response code: " + connection.getResponseCode());
+                plugin.getLogger().info("Plugin is up to date!");
             }
-
-        } catch (IOException exception) {
-            plugin.getLogger().warning("Error while checking for updates: " + exception.getMessage());
+        } catch (IOException | NumberFormatException e) {
+            plugin.getLogger().warning("Unable to check for updates: " + e.getMessage());
         }
     }
 
-    /** Returns the isUpToDate value.
-     * @return the result of this operation
-     */
-    public static boolean isUpToDate() {
-        return upToDate;
+    private static String fetchLatestVersion() throws IOException {
+        final HttpURLConnection connection = (HttpURLConnection) new URL(VERSION_URL).openConnection();
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(5000);
+
+        if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+            throw new IOException("HTTP response code " + connection.getResponseCode());
+        }
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+            final String version = reader.readLine();
+            if (version == null || version.isBlank()) throw new IOException("The version file is empty");
+            return version.trim();
+        }
     }
 
-    /** Returns the isExperimental value.
-     * @return the result of this operation
-     */
+    /** Compares versions such as 2.3.3 and 3.0 by number. Anything after a dash is ignored. */
+    static int compareVersions(String first, String second) {
+        final String[] firstParts = first.split("-", 2)[0].split("\\.");
+        final String[] secondParts = second.split("-", 2)[0].split("\\.");
+
+        for (int i = 0; i < Math.max(firstParts.length, secondParts.length); i++) {
+            final int firstPart = i < firstParts.length ? Integer.parseInt(firstParts[i]) : 0;
+            final int secondPart = i < secondParts.length ? Integer.parseInt(secondParts[i]) : 0;
+            if (firstPart != secondPart) return Integer.compare(firstPart, secondPart);
+        }
+        return 0;
+    }
+
+    public static boolean isUpdateAvailable() {
+        return updateAvailable;
+    }
+
     public static boolean isExperimental() {
-        return experimental;
+        return getPluginVersion().contains("-EXPERIMENTAL");
     }
 
-    /** Returns the getLatestVersion value.
-     * @return the result of this operation
-     */
     public static String getLatestVersion() {
         return latest;
     }
 
-    /** Returns the getPluginVersion value.
-     * @return the result of this operation
-     */
     public static String getPluginVersion() {
-        return pluginVersion;
+        return plugin.getDescription().getVersion();
     }
 }
