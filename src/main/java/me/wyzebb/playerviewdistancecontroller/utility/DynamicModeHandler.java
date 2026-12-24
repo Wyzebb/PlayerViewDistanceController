@@ -1,94 +1,37 @@
 package me.wyzebb.playerviewdistancecontroller.utility;
 
-import me.wyzebb.playerviewdistancecontroller.data.Storage;
-import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceCalculationContext;
-import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
-import me.wyzebb.playerviewdistancecontroller.integrations.IntegrationManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import java.util.Objects;
-import java.util.Set;
+import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
-import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.*;
+public final class DynamicModeHandler {
 
-public class DynamicModeHandler {
+    private DynamicModeHandler() {
+        throw new UnsupportedOperationException("Utility class");
+    }
 
-    /** Performs the checkServerMSPT operation.
-     */
-    public static void checkServerMSPT() {
-        if (dynamicModeEnabled) {
-            int chunksToReduceBy = checkChunksToReduceBy();
-            dynamicReducedChunks = chunksToReduceBy;
-
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                if (!player.hasPermission("pvdc.dynamic-mode-bypass")) {
-                    int luckpermsDistance = IntegrationManager.getLuckpermsDistance(player);
-                    luckpermsDistance = ClampAmountUtility.clampChunkValue(luckpermsDistance);
-
-                    int maxAllowed = ClampAmountUtility.clampChunkValue(ClampAmountUtility.getMaxPossible());
-
-                    final String worldId = plugin.getPluginConfig().isWorldIndependent() ? player.getWorld().getUID().toString() : "DEFAULT";
-                    final int adminChunks = Storage.getAdminChunks(player, worldId);
-                    if (adminChunks != 0 && adminChunks != -1) {
-                        maxAllowed = Math.min(adminChunks, luckpermsDistance);
-                    }
-
-                    int optimisedChunks = ClampAmountUtility.clampChunkValue(maxAllowed);
-
-                    optimisedChunks = Math.max(optimisedChunks, plugin.getPingOptimiserConfig().getInt("min"));
-                    optimisedChunks = Math.min(optimisedChunks, plugin.getPingOptimiserConfig().getInt("max"));
-
-                    // Build context for view distance calculation
-                    ViewDistanceCalculationContext context = ViewDistanceContextFactory.createCustomContext(player)
-                        .withBaseViewDistance(optimisedChunks)
-                        .withDynamicMode(true, chunksToReduceBy)
-                        .withSendNoMessages(true)
-                        .build();
-
-                    ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(context);
-                    int actualOptimisedChunks = result.viewDistance();
-
-                    if (actualOptimisedChunks != maxAllowed) {
-                        MessageProcessor.processMessage("dynamic-mode-reduced", MessageType.SUCCESS, player);
-                    }
-                }
-            }
+    /** @return how many chunks to remove at the server's current MSPT */
+    public static int calculateReduction() {
+        try {
+            return plugin.getDynamicModeConfig().getReduction(Bukkit.getAverageTickTime());
+        } catch (UnsupportedOperationException e) {
+            // Folia regions tick separately, so there may be no server-wide value
+            return 0;
         }
     }
 
-    /** Performs the checkChunksToReduceBy operation.
-     * @return the result of this operation
-     */
-    public static int checkChunksToReduceBy() {
-        double MSPT = Bukkit.getServer().getAverageTickTime();
-        Set<String> keys = Objects.requireNonNull(plugin.getDynamicModeConfig().getConfigurationSection("mspt")).getKeys(false);
-        int chunksToReduceBy = 0;
-
-        if (!keys.isEmpty()) {
-            for (String key : keys) {
-                if (MSPT >= Integer.parseInt(key)) {
-                    int val = plugin.getDynamicModeConfig().getInt(("mspt." + key));
-                    chunksToReduceBy = Math.max(chunksToReduceBy, val);
+    /** Applies the current reduction to everyone, telling players whose view distance went down if that is enabled. */
+    public static void applyToEveryone() {
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            plugin.runForPlayer(player, () -> {
+                final ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.recalculate(player);
+                if (result.wasReduced() && result.wasDynamicLimited() && plugin.getPluginConfig().msgOnDynamicMode()) {
+                    MessageProcessor.processMessage("dynamic-mode-reduced", MessageType.INFO, player);
                 }
-            }
-
-            return chunksToReduceBy;
+            });
         }
-
-        plugin.getLogger().severe("There are no MSPT keys in the dynamic mode config! Dynamic mode will not work until you fix this!");
-
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            MessageProcessor.processMessage("no-keys-dynamic", MessageType.ERROR, player);
-        }
-
-        dynamicModeEnabled = false;
-        dynamicReducedChunks = 0;
-
-        plugin.stopDynamicMode();
-
-        return chunksToReduceBy;
     }
 }
