@@ -1,78 +1,69 @@
 package me.wyzebb.playerviewdistancecontroller.commands.subcommands;
 
-import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceCalculationContext;
-import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
-import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
+import java.util.Locale;
 
-import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.dynamicModeEnabled;
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
 public class DynamicModeCommand extends SubCommand {
+    private static final String PERMISSION = "pvdc.dynamic-mode-set";
 
     @Override
     public String getName() {
         return "dynamic";
     }
-    @Override
-    public String getDescription() {
-        return plugin.getMessagesConfig().getString("dynamic-cmd-description");
-    }
+
     @Override
     public String getSyntax() {
         return "/pvdc dynamic [on/off/info]";
     }
+
+    @Override
+    public boolean isVisibleTo(CommandSender commandSender) {
+        return hasPermission(commandSender, PERMISSION);
+    }
+
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
-        if (args.length < 1 || args.length > 2) {
-            MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
-        } else if (args.length == 1) {
-            if (commandSender.hasPermission("pvdc.dynamic-mode-set")) {
-                setDynamicMode(!dynamicModeEnabled);
-            } else {
-                MessageProcessor.processMessage("no-permission", MessageType.ERROR, commandSender);
-            }
-        } else {
-            if (commandSender.hasPermission("pvdc.dynamic-mode-set")) {
-                final String[] OPTIONS = {"on", "off", "info"};
+        if (args.length > 2) {
+            sendError(commandSender, "incorrect-args");
+            return;
+        }
+        if (!checkPermission(commandSender, PERMISSION)) return;
 
-                if (!(Arrays.asList(OPTIONS).contains(args[1]))) {
-                    MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
-                    return;
-                }
+        if (args.length == 1) {
+            setDynamicMode(commandSender, !plugin.isDynamicModeEnabled());
+            return;
+        }
 
-                if (args[1].equalsIgnoreCase("info")) {
-                    MessageProcessor.processMessage("dynamic-info", MessageType.SUCCESS, dynamicModeEnabled, commandSender);
-                    return;
-                }
-
-                boolean mode = args[1].equalsIgnoreCase("on");
-
-                setDynamicMode(mode);
-            } else {
-                MessageProcessor.processMessage("no-permission", MessageType.ERROR, commandSender);
-            }
+        switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "on" -> setDynamicMode(commandSender, true);
+            case "off" -> setDynamicMode(commandSender, false);
+            case "info" -> MessageProcessor.processMessage("dynamic-info", MessageType.INFO, commandSender,
+                    "mode", MessageProcessor.getModeText(plugin.isDynamicModeEnabled()));
+            default -> sendError(commandSender, "incorrect-args");
         }
     }
-    public static void setDynamicMode(boolean mode) {
-        dynamicModeEnabled = mode;
 
-        if (mode) {
-            plugin.startDynamicMode();
-        } else {
-            plugin.stopDynamicMode();
+    private static void setDynamicMode(CommandSender commandSender, boolean enabled) {
+        if (enabled && !plugin.getDynamicModeConfig().hasThresholds()) {
+            sendError(commandSender, "no-keys-dynamic");
+            return;
         }
 
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            ViewDistanceCalculationContext context = ViewDistanceContextFactory.createStandardContext(player);
-            ViewDistanceUtility.applyOptimalViewDistance(context);
-            MessageProcessor.processMessage("dynamic-mode-change", MessageType.SUCCESS, mode, player);
+        plugin.setDynamicMode(enabled);
+
+        final String mode = MessageProcessor.getModeText(enabled);
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            MessageProcessor.processMessage("dynamic-mode-change", MessageType.SUCCESS, player, "mode", mode);
+        }
+        if (!(commandSender instanceof Player)) {
+            MessageProcessor.processMessage("dynamic-mode-change", MessageType.SUCCESS, commandSender, "mode", mode);
         }
     }
 }

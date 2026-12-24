@@ -1,15 +1,12 @@
 package me.wyzebb.playerviewdistancecontroller.commands.subcommands;
 
-import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
-import me.wyzebb.playerviewdistancecontroller.utility.PlayerDataManager;
+import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
+import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
-
-import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
 public class GetCommand extends SubCommand {
 
@@ -17,57 +14,46 @@ public class GetCommand extends SubCommand {
     public String getName() {
         return "get";
     }
-    @Override
-    public String getDescription() {
-        return plugin.getMessagesConfig().getString("get-cmd-description");
-    }
+
     @Override
     public String getSyntax() {
         return "/pvdc get [player]";
     }
+
+    @Override
+    public boolean isVisibleTo(CommandSender commandSender) {
+        return hasAnyPermission(commandSender, "pvdc.get-self", "pvdc.get-others");
+    }
+
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
-        if (args.length < 1 || args.length > 2) {
-            MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+        if (args.length > 2 || (args.length == 1 && !(commandSender instanceof Player))) {
+            sendError(commandSender, "incorrect-args");
+            return;
+        }
+
+        if (args.length == 1) {
+            sendSelf((Player) commandSender);
+        } else if (args[1].equals(EVERYONE)) {
+            if (!checkPermission(commandSender, "pvdc.get-others")) return;
+            for (final Player online : Bukkit.getOnlinePlayers()) sendOther(commandSender, online);
+        } else if (args[1].equalsIgnoreCase(commandSender.getName()) && commandSender instanceof Player player) {
+            sendSelf(player);
         } else {
-            if (args.length == 1) {
-                if (commandSender instanceof Player) {
-                    sendToSelf(commandSender);
-                } else {
-                    MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
-                }
-
-            } else {
-                String targetName = args[1];
-                if (targetName.equals("*")) {
-                    if (!commandSender.hasPermission("pvdc.get-others") && !(commandSender instanceof ConsoleCommandSender)) { MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender); return; }
-                    for (Player online : Bukkit.getOnlinePlayers()) MessageProcessor.processMessage("view-distance-get", MessageType.INFO, online, PlayerDataManager.getCurrentViewDistance(online), commandSender);
-                    return;
-                }
-                OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
-
-                if (commandSender instanceof Player senderPlayer && senderPlayer.getUniqueId().equals(target.getUniqueId())) {
-                    sendToSelf(commandSender);
-                } else {
-                    if (commandSender.hasPermission("pvdc.get-others") || commandSender instanceof ConsoleCommandSender) {
-                        MessageProcessor.processMessage("view-distance-get", MessageType.INFO, target, PlayerDataManager.getCurrentViewDistance(target), commandSender);
-                    } else {
-                        MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
-                    }
-                }
-            }
+            if (!checkPermission(commandSender, "pvdc.get-others")) return;
+            final OfflinePlayer target = findPlayer(commandSender, args[1]);
+            if (target != null) sendOther(commandSender, target);
         }
     }
 
-    private void sendToSelf(CommandSender commandSender) {
-        if (commandSender.hasPermission("pvdc.get-self")) {
-            Player player = (Player) commandSender;
+    private static void sendSelf(Player player) {
+        if (!checkPermission(player, "pvdc.get-self")) return;
+        MessageProcessor.processMessage("self-view-distance-get", MessageType.INFO, player,
+                "chunks", ViewDistanceContextFactory.getPreferredDistance(player));
+    }
 
-            int amount = PlayerDataManager.getCurrentViewDistance(player);
-
-            MessageProcessor.processMessage("self-view-distance-get", MessageType.INFO, player, amount, commandSender);
-        } else {
-            MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
-        }
+    private static void sendOther(CommandSender commandSender, OfflinePlayer target) {
+        MessageProcessor.processMessage("view-distance-get", MessageType.INFO, commandSender,
+                "chunks", ViewDistanceContextFactory.getPreferredDistance(target), "target-player", getName(target));
     }
 }

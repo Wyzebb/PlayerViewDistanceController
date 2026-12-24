@@ -1,15 +1,12 @@
 package me.wyzebb.playerviewdistancecontroller.commands.subcommands;
 
+import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.utility.PlayerDataManager;
-import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
-
-import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
 public class ResetCommand extends SubCommand {
 
@@ -17,55 +14,39 @@ public class ResetCommand extends SubCommand {
     public String getName() {
         return "reset";
     }
-    @Override
-    public String getDescription() {
-        return plugin.getMessagesConfig().getString("reset-cmd-description");
-    }
+
     @Override
     public String getSyntax() {
         return "/pvdc reset [player]";
     }
+
+    @Override
+    public boolean isVisibleTo(CommandSender commandSender) {
+        return hasAnyPermission(commandSender, "pvdc.reset-self", "pvdc.reset-others");
+    }
+
     @Override
     public void performCommand(CommandSender commandSender, String[] args) {
-        if (args.length < 1 || args.length > 2) {
-            MessageProcessor.processMessage("incorrect-args", MessageType.ERROR, 0, commandSender);
+        if (args.length > 2) {
+            sendError(commandSender, "incorrect-args");
+        } else if (args.length == 2 && args[1].equals(EVERYONE)) {
+            if (!checkPermission(commandSender, "pvdc.reset-others")) return;
+            for (final Player online : Bukkit.getOnlinePlayers()) resetOther(commandSender, online);
+        } else if (commandSender instanceof Player player && (args.length == 1 || args[1].equalsIgnoreCase(player.getName()))) {
+            if (!checkPermission(player, "pvdc.reset-self")) return;
+            PlayerDataManager.resetPlayerData(player);
+            MessageProcessor.processMessage("self-reset", MessageType.SUCCESS, player);
+        } else if (args.length == 1) {
+            sendError(commandSender, "not-player");
         } else {
-            if (args.length == 1) {
-                if (commandSender instanceof Player) {
-                    resetSelf(commandSender);
-                } else {
-                    MessageProcessor.processMessage("not-player", MessageType.ERROR, 0, commandSender);
-                }
-
-            } else {
-                final String targetName = args[1];
-                if (targetName.equals("*")) {
-                    if (!commandSender.hasPermission("pvdc.reset-others") && !(commandSender instanceof ConsoleCommandSender)) { MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender); return; }
-                    for (Player online : Bukkit.getOnlinePlayers()) { PlayerDataManager.resetPlayerData(online); MessageProcessor.processMessage("reset", MessageType.SUCCESS, online, 0, commandSender); }
-                    return;
-                }
-                final OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
-
-                if (commandSender instanceof Player senderPlayer && senderPlayer.getUniqueId().equals(target.getUniqueId())) {
-                    resetSelf(commandSender);
-                } else {
-                    if (commandSender.hasPermission("pvdc.reset-others") || commandSender instanceof ConsoleCommandSender) {
-                        PlayerDataManager.resetPlayerData(target);
-                        MessageProcessor.processMessage("reset", MessageType.SUCCESS, target, 0, commandSender);
-                    } else {
-                        MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
-                    }
-                }
-            }
+            if (!checkPermission(commandSender, "pvdc.reset-others")) return;
+            final OfflinePlayer target = findPlayer(commandSender, args[1]);
+            if (target != null) resetOther(commandSender, target);
         }
     }
 
-    private void resetSelf(CommandSender commandSender) {
-        if (commandSender.hasPermission("pvdc.reset-self")) {
-            PlayerDataManager.resetPlayerData((Player) commandSender);
-            MessageProcessor.processMessage("self-reset", MessageType.SUCCESS, 0, commandSender);
-        } else {
-            MessageProcessor.processMessage("no-permission", MessageType.ERROR, 0, commandSender);
-        }
+    private static void resetOther(CommandSender commandSender, OfflinePlayer target) {
+        PlayerDataManager.resetPlayerData(target);
+        MessageProcessor.processMessage("reset", MessageType.SUCCESS, commandSender, "target-player", getName(target));
     }
 }
