@@ -33,7 +33,10 @@ import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 public final class PlayerViewDistanceController extends JavaPlugin {
@@ -52,6 +55,8 @@ public final class PlayerViewDistanceController extends JavaPlugin {
     private volatile PerformanceModeConfig pingModeConfig;
     private volatile boolean dynamicModeEnabled;
     private volatile int dynamicReduction;
+    // Folia regions tick separately, so each player has the reduction for the region they are in
+    private final Map<UUID, Integer> regionReductions = new ConcurrentHashMap<>();
 
     private WrappedTask dynamicTask;
     private WrappedTask pingTask;
@@ -178,16 +183,31 @@ public final class PlayerViewDistanceController extends JavaPlugin {
         if (dynamicTask != null) dynamicTask.cancel();
         dynamicTask = null;
 
-        dynamicReduction = enabled ? DynamicModeHandler.calculateReduction() : 0;
+        dynamicReduction = enabled && !isFolia() ? DynamicModeHandler.calculateReduction() : 0;
+        regionReductions.clear();
         dynamicModeEnabled = enabled;
 
         if (enabled) {
             dynamicTask = foliaLib.getScheduler().runTimer(() -> {
+                if (isFolia()) {
+                    updateRegionReductions();
+                    return;
+                }
                 final int reduction = DynamicModeHandler.calculateReduction();
                 if (reduction == dynamicReduction) return;
                 dynamicReduction = reduction;
                 DynamicModeHandler.applyToEveryone();
             }, dynamicModeConfig.getInterval(), dynamicModeConfig.getInterval());
+        }
+    }
+
+    private void updateRegionReductions() {
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            runForPlayer(player, () -> {
+                final int reduction = DynamicModeHandler.calculateReduction();
+                final Integer previous = regionReductions.put(player.getUniqueId(), reduction);
+                if (previous == null || previous != reduction) DynamicModeHandler.apply(player);
+            });
         }
     }
 
@@ -209,9 +229,29 @@ public final class PlayerViewDistanceController extends JavaPlugin {
         return dynamicModeEnabled;
     }
 
-    /** @return how many chunks dynamic mode is currently removing */
-    public int getDynamicReduction() {
-        return dynamicReduction;
+    /**
+     * Gets how many chunks dynamic mode is currently removing from a player. On Folia this is worked out if it isn't
+     * known yet, so it must run on the thread that owns the player.
+     */
+    public int getDynamicReduction(Player player) {
+        if (!dynamicModeEnabled) return 0;
+        if (!isFolia()) return dynamicReduction;
+        return regionReductions.computeIfAbsent(player.getUniqueId(), playerId -> DynamicModeHandler.calculateReduction());
+    }
+
+    /** Gets the last known number of chunks removed by dynamic mode, from any thread and for players who are offline. */
+    public int getKnownDynamicReduction(UUID playerId) {
+        return isFolia() ? regionReductions.getOrDefault(playerId, 0) : dynamicReduction;
+    }
+
+    /** Forgets anything only needed while a player is online. */
+    public void onPlayerQuit(Player player) {
+        stateManager.onPlayerQuit(player);
+        regionReductions.remove(player.getUniqueId());
+    }
+
+    public boolean isFolia() {
+        return foliaLib.isFolia();
     }
 
     /** @return whether players can use ping mode on this server */

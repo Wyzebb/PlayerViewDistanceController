@@ -33,7 +33,7 @@ public final class ViewDistanceContextFactory {
                 .withAdminDistance(Storage.getAdminChunks(player, world))
                 .withPermissionMaxDistance(getPermissionMaxDistance(player))
                 .withClientDistance(plugin.getPluginConfig().useClientViewDistance() ? player.getClientViewDistance() : 0)
-                .withDynamicMode(dynamicMode, plugin.getDynamicReduction())
+                .withDynamicMode(dynamicMode, dynamicMode ? plugin.getDynamicReduction(player) : 0)
                 .withPingMode(pingMode, pingMode ? plugin.getPingModeConfig().getReduction(player.getPing()) : 0);
     }
 

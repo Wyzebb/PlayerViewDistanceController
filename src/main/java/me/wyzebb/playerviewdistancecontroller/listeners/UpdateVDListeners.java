@@ -53,7 +53,7 @@ public class UpdateVDListeners implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     private void onPlayerQuit(PlayerQuitEvent event) {
-        plugin.getStateManager().onPlayerQuit(event.getPlayer());
+        plugin.onPlayerQuit(event.getPlayer());
         Storage.onQuit(event.getPlayer());
     }
 

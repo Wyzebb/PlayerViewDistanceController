@@ -78,7 +78,7 @@ public class InfoCommand extends SubCommand {
         commandSender.sendMessage("§aPlayer Type: §f" + (IntegrationManager.isBedrockPlayer(target.getUniqueId()) ? "Bedrock" : "Java"));
 
         commandSender.sendMessage("§aPing Mode: " + (!plugin.isPingModeAvailable() ? "§cDISABLED" : Storage.isPingMode(target) ? "§aON" : "§cOFF"));
-        commandSender.sendMessage("§aDynamic Mode: " + (plugin.isDynamicModeEnabled() ? "§aON§f (-" + plugin.getDynamicReduction() + " chunks)" : "§cOFF"));
+        commandSender.sendMessage("§aDynamic Mode: " + (plugin.isDynamicModeEnabled() ? "§aON§f (-" + plugin.getKnownDynamicReduction(target.getUniqueId()) + " chunks)" : "§cOFF"));
         commandSender.sendMessage("§aClient Optimization: " + (plugin.getPluginConfig().useClientViewDistance() ? "§aENABLED" : "§cDISABLED"));
         commandSender.sendMessage("§6========================");
     }
