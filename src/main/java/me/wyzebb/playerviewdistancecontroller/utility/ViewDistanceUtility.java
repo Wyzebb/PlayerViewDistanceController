@@ -11,6 +11,8 @@ import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceControlle
 
 /** Calculates and applies view distances. Nothing here changes saved data or sends messages. */
 public final class ViewDistanceUtility {
+    // Older versions of Paper always send at least 2 chunks, which is only known once it has been tried
+    private static volatile boolean canSendNothing = true;
 
     private ViewDistanceUtility() {
         throw new UnsupportedOperationException("Utility class");
@@ -69,7 +71,7 @@ public final class ViewDistanceUtility {
         distance = ClampAmountUtility.clampChunkValue(distance);
 
         final int beforeAfk = distance;
-        final boolean isVoid = context.isAfk() && plugin.getPluginConfig().isVoidAfkEnabled();
+        final boolean isVoid = context.isAfk() && plugin.getPluginConfig().isVoidAfkEnabled() && stopSendingChunks(context.getPlayer());
         if (isVoid) {
             distance = 0;
         } else if (context.isAfk()) {
@@ -82,17 +84,33 @@ public final class ViewDistanceUtility {
     }
 
     /**
+     * Stops sending chunks to a player. This is separate from their view distance, because the server can't load less
+     * than 2 chunks around a player.
+     *
+     * @return whether this version of the server supports it
+     */
+    private static boolean stopSendingChunks(Player player) {
+        if (!canSendNothing) return false;
+        try {
+            player.setSendViewDistance(0);
+            return true;
+        } catch (IllegalArgumentException | UnsupportedOperationException e) {
+            canSendNothing = false;
+            plugin.getLogger().warning("afk-void-world doesn't work on this version of the server, so afk-chunks will be used instead");
+            return false;
+        }
+    }
+
+    /**
      * Applies a distance to a player and returns the distance they had before.
      *
-     * @param sendNothing whether to stop sending chunks, because the server can't load less than 2 chunks around a player
+     * @param sendNothing whether the player isn't being sent any chunks, which must not be undone
      */
     private static int apply(Player player, int distance, boolean sendNothing) {
         final int previous = player.getViewDistance();
         try {
             player.setViewDistance(distance);
-            if (sendNothing) {
-                player.setSendViewDistance(0);
-            } else if (player.getSendViewDistance() == 0) {
+            if (!sendNothing && player.getSendViewDistance() == 0) {
                 // Go back to sending every chunk that is loaded
                 player.setSendViewDistance(-1);
             }
