@@ -1,20 +1,21 @@
 package me.wyzebb.playerviewdistancecontroller.listeners;
 
-import me.wyzebb.playerviewdistancecontroller.Database;
+import com.destroystokyo.paper.event.player.PlayerClientOptionsChangeEvent;
+import me.wyzebb.playerviewdistancecontroller.config.PluginConfig;
+import me.wyzebb.playerviewdistancecontroller.data.Storage;
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceCalculationContext;
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
-import me.wyzebb.playerviewdistancecontroller.integrations.ClientViewDistanceTracker;
-import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
-import me.wyzebb.playerviewdistancecontroller.state.PlayerState;
-import me.wyzebb.playerviewdistancecontroller.utility.UpdateChecker;
-import me.wyzebb.playerviewdistancecontroller.utility.ClampAmountUtility;
-import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
-import net.kyori.adventure.text.Component;
+import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
+import me.wyzebb.playerviewdistancecontroller.utility.ClampAmountUtility;
+import me.wyzebb.playerviewdistancecontroller.utility.UpdateChecker;
+import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -22,85 +23,108 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
 public class UpdateVDListeners implements Listener {
+    private static final long AFK_ON_JOIN_DELAY_TICKS = 10;
 
-    private final MiniMessage mm;
-    public UpdateVDListeners() {
-        this.mm = MiniMessage.miniMessage();
+    @EventHandler(priority = EventPriority.MONITOR)
+    private void onPreLogin(AsyncPlayerPreLoginEvent event) {
+        if (event.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+            Storage.preload(event.getUniqueId());
+        }
     }
 
-    @EventHandler
-    private void onPlayerJoin(PlayerJoinEvent e) {
-        if (plugin.getPluginConfig().isUpdateCheckerEnabled()) {
-            if (e.getPlayer().isOp() && !UpdateChecker.isUpToDate()) {
-                Component updateMsg = mm.deserialize("<yellow><b>(!)</b> <click:open_url:'https://modrinth.com/plugin/pvdc'><hover:show_text:'<green>Click to go to the plugin page</green>'>PVDC update available: <b><red>v" + UpdateChecker.getPluginVersion() + "</red> -> <green>v" + UpdateChecker.getLatestVersion() + "</green></b></hover></click></yellow>");
+    @EventHandler(priority = EventPriority.MONITOR)
+    private void onPlayerJoin(PlayerJoinEvent event) {
+        final Player player = event.getPlayer();
 
-                e.getPlayer().sendMessage(updateMsg);
-            }
-            if (e.getPlayer().isOp() && UpdateChecker.isExperimental()) {
-                Component updateMsg = mm.deserialize("<yellow><b>(!)</b> You are using an experimental version of PVDC. Proceed with caution!</yellow>");
-
-                e.getPlayer().sendMessage(updateMsg);
-            }
-        }
-
-        final Player player = e.getPlayer();
+        Storage.onJoin(player);
         plugin.getStateManager().onPlayerJoin(player);
-        if (!Database.getInstance().createUser(player)) {
-            plugin.getLogger().severe("Could not create user!");
-        } else {
-            final ViewDistanceCalculationContext ctx = ViewDistanceContextFactory.createJoinContext(player);
-            ViewDistanceUtility.applyOptimalViewDistance(ctx);
 
-            if (plugin.getPluginConfig().isAfkOnJoinEnabled()) {
-                plugin.getFoliaLib().getScheduler().runLater(() -> {
-                    if (!player.hasPermission("pvdc.bypass-afk")) {
-                        // Transition to AFK state
-                        plugin.getStateManager().transitionState(player, PlayerState.AFK);
+        final ViewDistanceCalculationContext context = ViewDistanceContextFactory.createStandardContext(player);
+        sendJoinMessage(context, ViewDistanceUtility.applyOptimalViewDistance(context).viewDistance());
 
-                        int afkChunks = 0;
-                        if (!plugin.getPluginConfig().isVoidAfkEnabled()) {
-                            afkChunks = ClampAmountUtility.clampChunkValue(plugin.getPluginConfig().getAfkChunks());
-                        }
+        if (plugin.getPluginConfig().isAfkOnJoinEnabled()) {
+            plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
+                if (player.isOnline() && !player.hasPermission("pvdc.bypass-afk")) plugin.setAfk(player);
+            }, AFK_ON_JOIN_DELAY_TICKS);
+        }
 
-                        // Build AFK context using factory
-                        ViewDistanceCalculationContext afkContext = ViewDistanceContextFactory.createAfkContext(player, afkChunks);
+        if (player.isOp()) sendUpdateMessage(player);
+    }
 
-                        ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(afkContext);
-                        int appliedAfkChunks = result.viewDistance();
+    @EventHandler(priority = EventPriority.MONITOR)
+    private void onPlayerQuit(PlayerQuitEvent event) {
+        plugin.getStateManager().onPlayerQuit(event.getPlayer());
+        Storage.onQuit(event.getPlayer());
+    }
 
-                        MessageProcessor.processMessage("afk", MessageType.INFO, appliedAfkChunks, player);
-                    } else {
-                        // Transition to active state if bypassing AFK
-                        plugin.getStateManager().transitionState(player, PlayerState.ACTIVE);
-                    }
-                }, 10);
-            } else {
-                // Transition to active state after join
-                plugin.getFoliaLib().getScheduler().runLater(() -> {
-                    if (player.isOnline()) {
-                        plugin.getStateManager().transitionState(player, PlayerState.ACTIVE);
-                    }
-                }, 1L);
-            }
+    @EventHandler(priority = EventPriority.MONITOR)
+    private void onWorldChange(PlayerChangedWorldEvent event) {
+        final PluginConfig config = plugin.getPluginConfig();
+        if (!config.recalculateViewDistanceOnWorldChange()) return;
+
+        final Player player = event.getPlayer();
+        final ViewDistanceCalculationContext context = ViewDistanceContextFactory.createStandardContext(player);
+        final int distance = ViewDistanceUtility.applyOptimalViewDistance(context).viewDistance();
+
+        if (canIncrease(context, distance)) {
+            sendNotMaxMessage(context, distance);
+        } else if (config.msgOnWorldChange()) {
+            MessageProcessor.processMessage("target-view-distance-change", MessageType.INFO, player, "chunks", distance);
         }
     }
 
-    @EventHandler
-    private void onPlayerQuit(PlayerQuitEvent e) {
-        // Notify state manager of player quit
-        plugin.getStateManager().onPlayerQuit(e.getPlayer());
+    @EventHandler(priority = EventPriority.MONITOR)
+    private void onClientOptionsChange(PlayerClientOptionsChangeEvent event) {
+        final Player player = event.getPlayer();
 
-        // Clean up client view distance tracking data
-        ClientViewDistanceTracker.onPlayerLeave(e.getPlayer());
+        // Clients also send their options before joining, when there is nothing to update yet
+        if (!event.hasViewDistanceChanged() || !player.isOnline() || !plugin.getPluginConfig().useClientViewDistance()) return;
+
+        // The event happens before the player's own value is updated
+        ViewDistanceUtility.applyOptimalViewDistance(ViewDistanceContextFactory.createCustomContext(player)
+                .withClientDistance(event.getViewDistance())
+                .build());
     }
 
-    @EventHandler
-    private void onWorldChange(PlayerChangedWorldEvent event) {
-        if (plugin.getPluginConfig().recalculateViewDistanceOnWorldChange()) {
-            Player player = event.getPlayer();
-            ViewDistanceCalculationContext context = ViewDistanceContextFactory.createWorldChangeContext(player);
+    private static void sendJoinMessage(ViewDistanceCalculationContext context, int distance) {
+        final PluginConfig config = plugin.getPluginConfig();
+        if (!config.msgOnJoin() || config.isAfkOnJoinEnabled()) return;
 
-            ViewDistanceUtility.applyOptimalViewDistance(context);
+        final boolean isDefaultOrMax = distance == context.getDefaultDistance()
+                || distance >= ClampAmountUtility.clampChunkValue(ClampAmountUtility.getMaxPossible());
+
+        if (isDefaultOrMax && config.msgOnJoinMax()) {
+            sendJoinMessage(context.getPlayer(), distance);
+        } else if (config.msgOnJoinMaxView() && canIncrease(context, distance)) {
+            sendNotMaxMessage(context, distance);
+        } else if (!isDefaultOrMax) {
+            sendJoinMessage(context.getPlayer(), distance);
+        }
+    }
+
+    private static void sendJoinMessage(Player player, int distance) {
+        MessageProcessor.processMessage("join", MessageType.INFO, player, "chunks", distance);
+    }
+
+    private static void sendNotMaxMessage(ViewDistanceCalculationContext context, int distance) {
+        MessageProcessor.processMessage("not-max", MessageType.INFO, context.getPlayer(),
+                "chunks", distance, "maxChunks", context.getPermissionMaxDistance());
+    }
+
+    /** Checks whether the player could raise their view distance with /pvdc. */
+    private static boolean canIncrease(ViewDistanceCalculationContext context, int distance) {
+        return distance < context.getPermissionMaxDistance()
+                && context.getAdminDistance() <= 0
+                && context.getPlayer().hasPermission("pvdc.set-self");
+    }
+
+    private static void sendUpdateMessage(Player player) {
+        if (!plugin.getPluginConfig().isUpdateCheckerEnabled()) return;
+
+        if (UpdateChecker.isExperimental()) {
+            player.sendMessage(MiniMessage.miniMessage().deserialize("<yellow><b>(!)</b> You are using an experimental version of PVDC. Proceed with caution!</yellow>"));
+        } else if (UpdateChecker.isUpdateAvailable()) {
+            player.sendMessage(MiniMessage.miniMessage().deserialize("<yellow><b>(!)</b> <click:open_url:'https://modrinth.com/plugin/pvdc'><hover:show_text:'<green>Click to go to the plugin page</green>'>PVDC update available: <b><red>v" + UpdateChecker.getPluginVersion() + "</red> -> <green>v" + UpdateChecker.getLatestVersion() + "</green></b></hover></click></yellow>"));
         }
     }
 }
