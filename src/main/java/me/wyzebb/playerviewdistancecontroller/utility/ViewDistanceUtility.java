@@ -1,327 +1,112 @@
 package me.wyzebb.playerviewdistancecontroller.utility;
 
-import me.wyzebb.playerviewdistancecontroller.data.Storage;
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceCalculationContext;
-import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
-import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
+import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
+import me.wyzebb.playerviewdistancecontroller.events.PlayerViewDistanceChangeEvent;
 import org.bukkit.entity.Player;
+
+import java.util.logging.Level;
 
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
-/**
- * Utility class for managing player view distances.
- * Provides centralized view distance calculation and application logic.
- */
-public class ViewDistanceUtility {
+/** Calculates and applies view distances. Nothing here changes saved data or sends messages. */
+public final class ViewDistanceUtility {
+
+    private ViewDistanceUtility() {
+        throw new UnsupportedOperationException("Utility class");
+    }
 
     /**
-         * Result container for view distance operations
-         */
-        public record ViewDistanceResult(int viewDistance, int simulationDistance, boolean wasOptimized,
-                                         boolean wasClientLimited, boolean wasPermissionLimited, boolean wasAfkLimited) {
-        /**
-         * Creates a result describing an applied view distance calculation.
-         *
-         * @param viewDistance         parameter used by this operation
-         * @param simulationDistance   parameter used by this operation
-         * @param wasOptimized         parameter used by this operation
-         * @param wasClientLimited     parameter used by this operation
-         * @param wasPermissionLimited parameter used by this operation
-         * @param wasAfkLimited        parameter used by this operation
-         */
-        public ViewDistanceResult {
-        }
-            /**
-            * Returns the getViewDistance value.
-            */
-            @Override
-            public int viewDistance() {
-                return viewDistance;
-            }
-            /**
-            * Returns the getSimulationDistance value.
-            *
-            * @return the result of this operation
-            */
-            @Override
-            public int simulationDistance() {
-                return simulationDistance;
-            }
-            /**
-            * Returns the wasOptimized value.
-            *
-            * @return the result of this operation
-            */
-            @Override
-            public boolean wasOptimized() {
-                return wasOptimized;
-            }
-            /**
-            * Returns the wasClientLimited value.
-            *
-            * @return the result of this operation
-            */
-            @Override
-            public boolean wasClientLimited() {
-                return wasClientLimited;
-            }
-            /**
-            * Returns the wasPermissionLimited value.
-            *
-            * @return the result of this operation
-            */
-            @Override
-            public boolean wasPermissionLimited() {
-                return wasPermissionLimited;
-            }
-            /**
-            * Returns the wasAfkLimited value.
-            *
-            * @return the result of this operation
-            */
-            @Override
-            public boolean wasAfkLimited() {
-                return wasAfkLimited;
-            }
-        }
-    
-    /**
-     * Comprehensive view distance calculation using context object
+     * The outcome of applying a view distance.
+     *
+     * @param viewDistance distance that was applied, in chunks, or 0 for an AFK player who isn't sent any
+     * @param previousViewDistance distance before it was applied, in chunks
+     * @param wasPermissionLimited whether the player's saved or default distance was above their permission maximum
+     * @param wasClientLimited whether the client's own setting lowered the distance
+     * @param wasDynamicLimited whether dynamic mode lowered the distance
+     * @param wasPingLimited whether ping mode lowered the distance
+     * @param wasAfkLimited whether being AFK lowered the distance
      */
-    public static ViewDistanceResult calculateAndApplyViewDistance(ViewDistanceCalculationContext context) {
-        Player player = context.getPlayer();
-        
-        // Check if player should use AFK view distance
-        if (context.getPlayerState().shouldUseAfkViewDistance()) {
-            int afkDistance = calculateAfkViewDistance();
-            
-            applyViewDistanceToPlayer(player, afkDistance);
-            return new ViewDistanceResult(afkDistance, 
-                calculateSimulationDistance(afkDistance),
-                false, false, false, true);
+    public record ViewDistanceResult(int viewDistance, int previousViewDistance, boolean wasPermissionLimited,
+                                     boolean wasClientLimited, boolean wasDynamicLimited, boolean wasPingLimited,
+                                     boolean wasAfkLimited) {
+        /** @return whether the player's distance went down */
+        public boolean wasReduced() {
+            return viewDistance < previousViewDistance;
         }
-        
-        // Get effective base distance from context
-        int baseViewDistance = context.getEffectiveBaseDistance();
-        
-        // Get permission max distance from context
-        int permissionMaxDistance = context.getPermissionMaxDistance();
-        
-        // Apply permission limit to base distance
-        int effectiveDistance = Math.min(baseViewDistance, permissionMaxDistance);
-        boolean wasPermissionLimited = effectiveDistance < baseViewDistance;
-        
-        // Apply client preference if enabled
-        boolean wasClientLimited = false;
-        if (isClientOptimizationEnabled()) {
-            int clientViewDistance = context.getClientPreferredDistance();
-            
-            if (clientViewDistance > 0) {
-                // Cap client preference by permission limit
-                int cappedClientDistance = Math.min(clientViewDistance, permissionMaxDistance);
-                
-                if (cappedClientDistance < clientViewDistance) {
-                    plugin.getLogger().fine("Client requested " + clientViewDistance + 
-                                          " chunks but limited to " + permissionMaxDistance + " by permissions");
-                }
-                
-                // Apply client preference (most restrictive wins)
-                int beforeClientLimit = effectiveDistance;
-                effectiveDistance = Math.min(effectiveDistance, cappedClientDistance);
-                wasClientLimited = effectiveDistance < beforeClientLimit;
-            }
+
+        /** @return whether the player's distance is different to before */
+        public boolean wasChanged() {
+            return viewDistance != previousViewDistance;
         }
-        
-        // Apply dynamic mode reduction
-        if (context.isDynamicModeEnabled()) {
-            effectiveDistance -= context.getDynamicReduction();
-        }
-        
-        // Clamp to valid range
-        int finalDistance = ClampAmountUtility.clampChunkValue(effectiveDistance);
-        
-        // Apply to player
-        applyViewDistanceToPlayer(player, finalDistance);
-        
-        boolean wasOptimized = finalDistance < baseViewDistance;
-        return new ViewDistanceResult(finalDistance, calculateSimulationDistance(finalDistance),
-                                    wasOptimized, wasClientLimited, wasPermissionLimited, false);
     }
-    
-    /**
-     * Main method for applying view distance using context with messaging support
-     */
+
+    /** Recalculates and applies a player's view distance from their current settings. */
+    public static ViewDistanceResult recalculate(Player player) {
+        return applyOptimalViewDistance(ViewDistanceContextFactory.createStandardContext(player));
+    }
+
+    /** Calculates and applies a view distance. Must run on the thread that owns the player. */
     public static ViewDistanceResult applyOptimalViewDistance(ViewDistanceCalculationContext context) {
-        ViewDistanceResult result = calculateAndApplyViewDistance(context);
-        
-        updatePlayerData(context);
-        processMessaging(context, result);
-        
-        if (context.isPingModeEnabled()) {
-            PingModeHandler.optimisePing(context.getPlayer());
-        }
-        
-        return result;
-    }
-    
-    
-    /**
-     * Calculates AFK view distance based on configuration
-     */
-    private static int calculateAfkViewDistance() {
-        if (plugin.getPluginConfig().isVoidAfkEnabled()) {
-            return 0;
-        } else {
-            return ClampAmountUtility.clampChunkValue(plugin.getPluginConfig().getAfkChunks());
-        }
-    }
-    
-    /**
-     * Applies view distance to the player
-     */
-    private static void applyViewDistanceToPlayer(Player player, int viewDistance) {
-        try {
-            int previousDistance = player.getViewDistance();
-            player.setViewDistance(viewDistance);
-            
-            // Apply simulation distance if sync is enabled
-            if (isSimulationSyncEnabled()) {
-                player.setSimulationDistance(calculateSimulationDistance(viewDistance));
-            }
-            if (previousDistance != viewDistance) {
-                plugin.getServer().getPluginManager().callEvent(new me.wyzebb.playerviewdistancecontroller.events.PlayerViewDistanceChangeEvent(player, previousDistance, viewDistance));
-            }
-        } catch (Exception e) {
-            plugin.getLogger().severe("Failed to apply view distance for player " + player.getName() + 
-                ": " + e.getMessage());
-        }
-    }
-    
-    /**
-     * Calculates appropriate simulation distance based on configuration
-     */
-    private static int calculateSimulationDistance(int optimalViewDistance) {
-        if (!isSimulationSyncEnabled()) {
-            return 0;
-        }
-        
-        // Use optimal view distance for simulation distance when syncing
-        return optimalViewDistance;
-    }
-    
-    /**
-     * Checks if client view distance optimization is enabled
-     */
-    private static boolean isClientOptimizationEnabled() {
-        return plugin.getPluginConfig().useClientViewDistance();
-    }
-    
-    /**
-     * Checks if simulation distance sync is enabled
-     */
-    private static boolean isSimulationSyncEnabled() {
-        return plugin.getPluginConfig().isSyncSimulationDistanceEnabled();
-    }
-    
-    /**
-     * Processes appropriate messaging based on context and result
-     */
-    private static void processMessaging(ViewDistanceCalculationContext context, ViewDistanceResult result) {
-        // Skip all messaging if explicitly disabled
-        if (context.shouldSendNoMessages()) {
-            return;
-        }
-        
-        Player player = context.getPlayer();
-        int appliedDistance = result.viewDistance();
-        int permissionMaxDistance = context.getPermissionMaxDistance();
-        boolean wasPermissionLimited = result.wasPermissionLimited();
-        
-        // Handle world change messaging
-        if (context.isWorldChange() && wasPermissionLimited) {
-            MessageProcessor.processMessage("not-max", MessageType.INFO, appliedDistance, permissionMaxDistance, player);
-            return;
-        }
-        
-        // Handle LuckPerms event messaging
-        if (context.isLuckPermsEvent()) {
-            if (context.isWorldChange()) {
-                if (plugin.getPluginConfig().msgOnWorldChange()) {
-                    MessageProcessor.processMessage("target-view-distance-change", MessageType.INFO, appliedDistance, player);
-                }
-            } else {
-                MessageProcessor.processMessage("target-view-distance-change", MessageType.INFO, appliedDistance, player);
-            }
-            return;
+        final int preferred = context.getPreferredDistance();
+        final boolean permissionLimited = context.getAdminDistance() <= 0
+                && preferred < (context.getSavedDistance() > 0 ? context.getSavedDistance() : context.getDefaultDistance());
+
+        int distance = preferred;
+
+        final int beforeClient = distance;
+        if (context.getClientDistance() > 0) distance = Math.min(distance, context.getClientDistance());
+        final boolean clientLimited = distance < beforeClient;
+
+        final int beforeDynamic = distance;
+        if (context.isDynamicMode()) distance = plugin.getDynamicModeConfig().apply(distance, context.getDynamicReduction());
+        final boolean dynamicLimited = distance < beforeDynamic;
+
+        final int beforePing = distance;
+        if (context.isPingMode()) distance = plugin.getPingModeConfig().apply(distance, context.getPingReduction());
+        final boolean pingLimited = distance < beforePing;
+
+        distance = ClampAmountUtility.clampChunkValue(distance);
+
+        final int beforeAfk = distance;
+        final boolean isVoid = context.isAfk() && plugin.getPluginConfig().isVoidAfkEnabled();
+        if (isVoid) {
+            distance = 0;
+        } else if (context.isAfk()) {
+            distance = Math.min(distance, ClampAmountUtility.clampChunkValue(plugin.getPluginConfig().getAfkChunks()));
         }
 
-        if (context.isSelfChange()) {
-            MessageProcessor.processMessage("self-view-distance-change", MessageType.SUCCESS, appliedDistance, player);
-        }
-        
-        // Handle join messaging
-        if (context.isJoin() && !context.isLuckPermsEvent() && !context.shouldSendNoMessages()) {
-            handleJoinMessaging(context, appliedDistance, permissionMaxDistance, wasPermissionLimited, player);
-        }
+        final int previous = apply(context.getPlayer(), isVoid ? ClampAmountUtility.getMinPossible() : distance, isVoid);
+        return new ViewDistanceResult(distance, previous, permissionLimited, clientLimited, dynamicLimited, pingLimited,
+                distance < beforeAfk);
     }
-    
+
     /**
-     * Handles the join messaging logic
+     * Applies a distance to a player and returns the distance they had before.
+     *
+     * @param sendNothing whether to stop sending chunks, because the server can't load less than 2 chunks around a player
      */
-    private static void handleJoinMessaging(
-            ViewDistanceCalculationContext context,
-            int appliedDistance, int permissionMaxDistance, boolean wasPermissionLimited, Player player
-    ) {
-        // Check if join messages are enabled and not in AFK-on-join mode
-        if (!plugin.getPluginConfig().msgOnJoin() ||
-            plugin.getPluginConfig().isAfkOnJoinEnabled()) {
-            return;
-        }
-        
-        boolean isBedrockPlayer = context.isBedrockPlayer();
-        int maxDistance = plugin.getPluginConfig().getMaxDistance();
-        int defaultDistance = plugin.getPluginConfig().getDefaultDistance();
-        int bedrockDefaultDistance = plugin.getPluginConfig().getBedrockDefaultDistance();
-        
-        // Check if we should show the "max join message"
-        if (plugin.getPluginConfig().msgOnJoinMax()) {
-            // Player is at maximum possible distance
-            if (appliedDistance == maxDistance || 
-                (appliedDistance == defaultDistance && !isBedrockPlayer) ||
-                (appliedDistance == bedrockDefaultDistance && isBedrockPlayer) ||
-                appliedDistance == ClampAmountUtility.getMaxPossible()) {
-                
-                MessageProcessor.processMessage("join", MessageType.INFO, appliedDistance, player);
-                return;
+    private static int apply(Player player, int distance, boolean sendNothing) {
+        final int previous = player.getViewDistance();
+        try {
+            player.setViewDistance(distance);
+            if (sendNothing) {
+                player.setSendViewDistance(0);
+            } else if (player.getSendViewDistance() == 0) {
+                // Go back to sending every chunk that is loaded
+                player.setSendViewDistance(-1);
             }
-            
-            // Player's distance was limited, check if we should show "not-max" message
-            if (plugin.getPluginConfig().msgOnJoinMaxView() && wasPermissionLimited) {
-                MessageProcessor.processMessage("not-max", MessageType.INFO, appliedDistance, permissionMaxDistance, player);
-                return;
+            if (plugin.getPluginConfig().isSyncSimulationDistanceEnabled()) {
+                player.setSimulationDistance(distance);
             }
-            
-            // Default join message
-            MessageProcessor.processMessage("join", MessageType.INFO, appliedDistance, player);
-            return;
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to set the view distance of " + player.getName() + " to " + distance, e);
+            return previous;
         }
-        
-        // Not showing max join messages, but check for "not-max" message
-        if (plugin.getPluginConfig().msgOnJoinMaxView() && wasPermissionLimited) {
-            MessageProcessor.processMessage("not-max", MessageType.INFO, appliedDistance, permissionMaxDistance, player);
-            return;
+
+        if (previous != distance) {
+            plugin.getServer().getPluginManager().callEvent(new PlayerViewDistanceChangeEvent(player, previous, distance));
         }
-        
-        // Default join message
-        MessageProcessor.processMessage("join", MessageType.INFO, appliedDistance, player);
-    }
-    
-    private static void updatePlayerData(ViewDistanceCalculationContext context) {
-        if (!context.isLuckPermsEvent()) {
-            final Player player = context.getPlayer();
-            Storage.setChunks(player, (plugin.getPluginConfig().isWorldIndependent() ? player.getWorld().getUID().toString() : "DEFAULT"), context.getSavedViewDistance());
-            Storage.setAdminChunks(player, (plugin.getPluginConfig().isWorldIndependent() ? player.getWorld().getUID().toString() : "DEFAULT"), context.getSavedOthersDistance());
-            Storage.setPingMode(player, context.isPingModeEnabled());
-        }
+        return previous;
     }
 }
