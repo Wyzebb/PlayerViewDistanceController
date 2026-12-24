@@ -9,8 +9,26 @@
     <version>3.0.0</version>
     <packaging>jar</packaging>
     <name>PlayerViewDistanceController</name>
-    <description>This plugin makes the maximum view distance of each player highly customisable.
-    </description>
+    <description>This plugin makes the maximum view distance of each player highly customisable.</description>
+    <url>https://docs.wyzebb.dev/docs/pvdc/intro</url>
+    <licenses>
+        <license>
+            <name>Mozilla Public License 2.0</name>
+            <url>https://www.mozilla.org/en-US/MPL/2.0/</url>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <id>Wyzebb</id>
+            <name>Wyzebb</name>
+            <url>https://github.com/Wyzebb</url>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:https://github.com/Wyzebb/PlayerViewDistanceController.git</connection>
+        <developerConnection>scm:git:https://github.com/Wyzebb/PlayerViewDistanceController.git</developerConnection>
+        <url>https://github.com/Wyzebb/PlayerViewDistanceController</url>
+    </scm>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
@@ -158,4 +176,71 @@
             </resource>
         </resources>
     </build>
+    <profiles>
+        <!-- Publishes to Maven Central: mvn clean deploy -P release -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.3.1</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                                <configuration>
+                                    <failOnError>true</failOnError>
+                                    <!-- Only the classes meant for other plugins -->
+                                    <sourceFileIncludes>
+                                        <include>dev/wyzebb/playerviewdistancecontroller/api/*.java</include>
+                                        <include>dev/wyzebb/playerviewdistancecontroller/events/*.java</include>
+                                        <include>dev/wyzebb/playerviewdistancecontroller/utility/ViewDistanceUtility.java</include>
+                                    </sourceFileIncludes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
