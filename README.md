@@ -153,7 +153,18 @@ To turn it off, set `enabled` to `false` in `plugins/bStats/config.yml` and rest
 
 ## Developer API and events
 
-Compile against the plugin as a `provided` dependency. The public entry point is `dev.wyzebb.playerviewdistancecontroller.api.PVDC`:
+PVDC is on [Maven Central](https://central.sonatype.com/artifact/dev.wyzebb/PlayerViewDistanceController). Add it as a `provided` dependency:
+
+```xml
+<dependency>
+    <groupId>dev.wyzebb</groupId>
+    <artifactId>PlayerViewDistanceController</artifactId>
+    <version>3.0.0</version>
+    <scope>provided</scope>
+</dependency>
+```
+
+See the [Javadocs](https://javadoc.io/doc/dev.wyzebb/PlayerViewDistanceController) for every method and event. The public entry point is `dev.wyzebb.playerviewdistancecontroller.api.PVDC`:
 
 ```java
 import dev.wyzebb.playerviewdistancecontroller.api.PVDC;
@@ -169,7 +180,7 @@ Player-affecting calls must run on the player's owning thread, especially on Fol
 - `PlayerPingModeChangeEvent` — ping mode changed.
 - `PVDCReloadEvent` — configuration reload completed.
 
-Generate HTML reference docs using `mvn javadoc:javadoc`; output is `target/reports/apidocs/`.
+To generate the Javadocs yourself, run `mvn javadoc:javadoc`. They are written to `target/reports/apidocs/`.
 
 ## Build from source
 
