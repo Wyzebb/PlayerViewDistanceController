@@ -1,9 +1,8 @@
 package me.wyzebb.playerviewdistancecontroller.api;
 
 import me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController;
-import me.wyzebb.playerviewdistancecontroller.utility.PlayerDataManager;
-import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
+import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import org.bukkit.entity.Player;
 
 /** Public entry point for integrations with Player View Distance Controller.
@@ -11,29 +10,32 @@ import org.bukkit.entity.Player;
  */
 public final class PVDC {
     private PVDC() { }
+
     /**
      * Returns the active plugin instance.
      *
-     * @return active plugin instance, or {@code null} before enable or after disable
+     * @return active plugin instance, or {@code null} before enable
      */
     public static PlayerViewDistanceController getPlugin() { return PlayerViewDistanceController.plugin; }
+
     /**
-     * Returns PVDC's effective distance for a player, based on saved preferences and permissions.
+     * Returns the distance a player has from saved data and permissions. This excludes the effects of AFK, the
+     * client's own setting and performance modes: use {@link Player#getViewDistance()} for the distance in use.
      *
-     * @param player player to query
-     * @return effective distance in chunks
+     * @param player online player to query
+     * @return distance in chunks
      */
-    public static int getViewDistance(Player player) { return PlayerDataManager.getCurrentViewDistance(player); }
+    public static int getViewDistance(Player player) { return ViewDistanceContextFactory.getPreferredDistance(player); }
+
     /**
-     * Recalculates and applies a player's effective view distance using the standard context.
-     * This changes the player's server view distance and may fire
-     * {@link me.wyzebb.playerviewdistancecontroller.events.PlayerViewDistanceChangeEvent}.
+     * Recalculates and applies a player's view distance from their current settings.
+     * This may fire {@link me.wyzebb.playerviewdistancecontroller.events.PlayerViewDistanceChangeEvent}.
      * Call on the player's owning server thread.
      *
      * @param player online player to update
-     * @return the calculated result and limiting information
+     * @return the applied distance and what limited it
      */
     public static ViewDistanceUtility.ViewDistanceResult recalculate(Player player) {
-        return ViewDistanceUtility.applyOptimalViewDistance(ViewDistanceContextFactory.createStandardContext(player));
+        return ViewDistanceUtility.recalculate(player);
     }
 }

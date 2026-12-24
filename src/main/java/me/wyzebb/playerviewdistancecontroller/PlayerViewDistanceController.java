@@ -4,23 +4,26 @@ import com.tchristofferson.configupdater.ConfigUpdater;
 import com.tcoded.folialib.FoliaLib;
 import com.tcoded.folialib.wrapper.task.WrappedTask;
 import me.wyzebb.playerviewdistancecontroller.commands.CommandManager;
+import me.wyzebb.playerviewdistancecontroller.config.ConfigMigrator;
+import me.wyzebb.playerviewdistancecontroller.config.PerformanceModeConfig;
 import me.wyzebb.playerviewdistancecontroller.config.PluginConfig;
-import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceCalculationContext;
-import me.wyzebb.playerviewdistancecontroller.data.ViewDistanceContextFactory;
-import me.wyzebb.playerviewdistancecontroller.integrations.ClientViewDistanceTracker;
+import me.wyzebb.playerviewdistancecontroller.data.Storage;
+import me.wyzebb.playerviewdistancecontroller.events.PVDCReloadEvent;
 import me.wyzebb.playerviewdistancecontroller.integrations.IntegrationManager;
-import me.wyzebb.playerviewdistancecontroller.integrations.PlaceholderAPIExpansion;
-import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
-import me.wyzebb.playerviewdistancecontroller.listeners.*;
-import me.wyzebb.playerviewdistancecontroller.utility.*;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
-import me.wyzebb.playerviewdistancecontroller.state.PlayerState;
+import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
+import me.wyzebb.playerviewdistancecontroller.listeners.AFKListeners;
+import me.wyzebb.playerviewdistancecontroller.listeners.MenuListener;
+import me.wyzebb.playerviewdistancecontroller.listeners.UpdateVDListeners;
 import me.wyzebb.playerviewdistancecontroller.state.PlayerStateManager;
-import net.luckperms.api.LuckPerms;
+import me.wyzebb.playerviewdistancecontroller.utility.DynamicModeHandler;
+import me.wyzebb.playerviewdistancecontroller.utility.PingModeHandler;
+import me.wyzebb.playerviewdistancecontroller.utility.UpdateChecker;
+import me.wyzebb.playerviewdistancecontroller.utility.ViewDistanceUtility;
 import org.bstats.bukkit.Metrics;
-import org.bstats.charts.SimplePie;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -28,360 +31,269 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.sql.SQLException;
+import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
+import java.util.logging.Level;
 
 public final class PlayerViewDistanceController extends JavaPlugin {
+    private static final int BSTATS_ID = 24498;
+    private static final long AFK_CHECK_TICKS = 20;
+
     public static PlayerViewDistanceController plugin;
 
-    private PlayerStateManager stateManager;
-
-    private FileConfiguration pingOptimiserConfig;
-    private FileConfiguration dynamicModeConfig;
-
     private final FoliaLib foliaLib = new FoliaLib(this);
+    private final PlayerStateManager stateManager = new PlayerStateManager();
 
-    private FileConfiguration messagesConfig;
+    // These are read from region threads on Folia
+    private volatile PluginConfig pluginConfig;
+    private volatile FileConfiguration messagesConfig;
+    private volatile PerformanceModeConfig dynamicModeConfig;
+    private volatile PerformanceModeConfig pingModeConfig;
+    private volatile boolean dynamicModeEnabled;
+    private volatile int dynamicReduction;
 
-    public static boolean luckPermsDetected = false;
-
-    public static boolean dynamicModeEnabled = false;
-    public static int dynamicReducedChunks = 0;
-
-    public static boolean pingModeDisabled = true;
-
-    private PluginConfig pluginConfig;
-    private long dynamicTaskGeneration;
-    private long pingTaskGeneration;
     private WrappedTask dynamicTask;
     private WrappedTask pingTask;
-    /** Performs the onEnable operation.
-    */
 
     @Override
     public void onEnable() {
-        getLogger().info("Plugin started!");
         plugin = this;
 
-        // Config
-        saveDefaultConfig();
-
-        if (!getDataFolder().exists()) {
-            getDataFolder().mkdirs();
-        }
-
-        File configFile = new File(getDataFolder(), "config.yml");
-        File dynamicConfigFile = new File(getDataFolder(), "dynamic-mode.yml");
-        File pingConfigFile = new File(getDataFolder(), "ping-mode.yml");
-        File messagesFile = new File(getDataFolder(), "messages.yml");
+        updateConfigFiles();
+        loadConfigFiles();
 
         try {
-            if (!dynamicConfigFile.exists()) saveResource("dynamic-mode.yml", false);
-            if (!pingConfigFile.exists()) saveResource("ping-mode.yml", false);
-            prepareMessagesFile(messagesFile);
-            ConfigUpdater.update(plugin, "config.yml", configFile);
-            ConfigUpdater.update(plugin, "dynamic-mode.yml", dynamicConfigFile, "mspt");
-            ConfigUpdater.update(plugin, "ping-mode.yml", pingConfigFile, "pings");
-            ConfigUpdater.update(plugin, "messages.yml", messagesFile);
-        } catch (Exception e) {
-            getLogger().severe("Failed to update configuration files: " + e.getMessage());
-            e.printStackTrace();
+            Database.getInstance().load();
+        } catch (SQLException e) {
+            getLogger().log(Level.SEVERE, "Could not connect to the database, so PVDC will be disabled. Check the storage settings in config.yml!", e);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
         }
 
-        reloadConfig();
+        new Metrics(this, BSTATS_ID);
+        IntegrationManager.enable();
 
-        dynamicModeConfig = YamlConfiguration.loadConfiguration(dynamicConfigFile);
-        pingOptimiserConfig = YamlConfiguration.loadConfiguration(pingConfigFile);
-
-        dynamicModeEnabled = dynamicModeConfig.getBoolean("enabled");
-
-        this.pluginConfig = new PluginConfig(getConfig());
-
-        // Initialize state manager
-        stateManager = new PlayerStateManager(this);
-
-
-        int pluginId = 24498;
-        Metrics metrics = new Metrics(this, pluginId);
-        metrics.addCustomChart(new SimplePie("message_file", () -> "messages.yml"));
-
-        messagesConfig = YamlConfiguration.loadConfiguration(messagesFile);
-
-        // Database init
-        Database.getInstance().load();
-
-        luckPermsDetected = IntegrationManager.initialLuckPermsCheck();
-
-        if (luckPermsDetected) {
-            LuckPerms luckPerms;
-            try {
-                luckPerms = getServer().getServicesManager().load(LuckPerms.class);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-
-            new LuckPermsListeners(luckPerms).register();
-        }
-
-        // Register listeners
         getServer().getPluginManager().registerEvents(new UpdateVDListeners(), this);
         getServer().getPluginManager().registerEvents(new AFKListeners(), this);
         getServer().getPluginManager().registerEvents(new MenuListener(), this);
 
-        // Register commands and tab completer
-        Objects.requireNonNull(getCommand("pvdc")).setExecutor(new CommandManager());
-        Objects.requireNonNull(getCommand("pvdc")).setTabCompleter(new CommandManager());
+        final CommandManager commandManager = new CommandManager();
+        final PluginCommand command = Objects.requireNonNull(getCommand("pvdc"));
+        command.setExecutor(commandManager);
+        command.setTabCompleter(commandManager);
 
-        // Check for updates if enabled in the config
         if (getPluginConfig().isUpdateCheckerEnabled()) {
-            UpdateChecker updateChecker = new UpdateChecker();
-            Thread updateCheck = new Thread(updateChecker, "Update Check Thread");
+            final Thread updateCheck = new Thread(new UpdateChecker(), "PVDC Update Checker");
+            updateCheck.setDaemon(true);
             updateCheck.start();
         }
 
-        // Start AFK checker if enabled in the config
-        if (getPluginConfig().isAfkChunkLimiterEnabled()) {
-            scheduleAfkChecker();
+        // Players are already online if the plugin was loaded by /reload
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            Storage.onJoin(player);
+            stateManager.onPlayerJoin(player);
         }
 
-        if (getPingOptimiserConfig().getBoolean("enabled")) {
-            startPingOptimiser();
-            plugin.getLogger().warning("Ping mode enabled");
-        } else {
-            plugin.getLogger().warning("Ping mode disabled");
-        }
-
-        if (getDynamicModeConfig().getBoolean("enabled")) {
-            startDynamicMode();
-            plugin.getLogger().warning("Dynamic mode enabled");
-        } else {
-            plugin.getLogger().warning("Dynamic mode disabled");
-        }
-
-        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            plugin.getLogger().info("Enabling PlaceholderAPI Hook");
-            PlaceholderAPIExpansion.registerHook();
-        }
-
-        // Initialize client view distance tracking with PacketEvents
-        try {
-            ClientViewDistanceTracker.initialize();
-        } catch (Exception e) {
-            plugin.getLogger().warning("Failed to initialize client view distance tracking: " + e.getMessage());
-        }
+        foliaLib.getScheduler().runTimer(this::checkAfk, AFK_CHECK_TICKS, AFK_CHECK_TICKS);
+        startModes();
+        recalculateEveryone();
     }
-
-    /** Returns the getPingOptimiserConfig value.
-     * @return the result of this operation
-     */
-    public FileConfiguration getPingOptimiserConfig() {
-        return this.pingOptimiserConfig;
-    }
-
-    /** Returns the getDynamicModeConfig value.
-     * @return the result of this operation
-     */
-    public FileConfiguration getDynamicModeConfig() {
-        return this.dynamicModeConfig;
-    }
-
-    /** Returns the getStateManager value.
-     * @return the result of this operation
-     */
-    public PlayerStateManager getStateManager() {
-        return stateManager;
-    }
-
-    /** Returns the getFoliaLib value.
-     * @return the result of this operation
-     */
-    public FoliaLib getFoliaLib() {
-        return foliaLib;
-    }
-
-
-    /** Performs the updateLastMoved operation.
-     * @param player parameter used by this operation
-     */
-    public void updateLastMoved(Player player) {
-        final UUID playerId = player.getUniqueId();
-
-        // Update activity in state manager
-        PlayerState previousState = stateManager.getPlayerState(playerId);
-        stateManager.updatePlayerActivity(player);
-        PlayerState currentState = stateManager.getPlayerState(playerId);
-
-        // Handle state-based actions
-        if (previousState == PlayerState.AFK && currentState == PlayerState.RETURNING_FROM_AFK) {
-            // Player is returning from AFK
-            MessageProcessor.processMessage("afk-return", MessageType.SUCCESS, 0, player);
-
-            // Apply any pending client view distance changes
-            ClientViewDistanceTracker.applyPendingClientViewDistance(player);
-
-            // Recalculate view distance with new state using factory
-            ViewDistanceCalculationContext context = ViewDistanceContextFactory.createReturnFromAfkContext(player);
-
-            ViewDistanceUtility.applyOptimalViewDistance(context);
-
-            // Complete transition to ACTIVE state
-            foliaLib.getScheduler().runLater(() -> {
-                if (player.isOnline()) {
-                    stateManager.transitionState(player, PlayerState.ACTIVE);
-                }
-            }, 1L); // Next tick
-        }
-    }
-
-    private void scheduleAfkChecker() {
-        foliaLib.getScheduler().runTimer(this::checkAfk, 0, 20);
-    }
-
-    private void startPingOptimiser() {
-        cancelPingTask();
-        final long generation = ++pingTaskGeneration;
-        pingModeDisabled = false;
-        long interval = Math.max(1, getPingOptimiserConfig().getLong("interval", 20));
-        pingTask = foliaLib.getScheduler().runTimer(() -> { if (generation == pingTaskGeneration && !pingModeDisabled) PingModeHandler.optimisePingPerPlayer(); }, 0, interval);
-    }
-
-    /** Performs the startDynamicMode operation.
-     */
-    public void startDynamicMode() {
-        cancelDynamicTask();
-        final long generation = ++dynamicTaskGeneration;
-        DynamicModeHandler.checkServerMSPT();
-        long interval = Math.max(1, getDynamicModeConfig().getLong("interval", 20));
-        dynamicTask = foliaLib.getScheduler().runTimer(() -> { if (generation == dynamicTaskGeneration && dynamicModeEnabled) DynamicModeHandler.checkServerMSPT(); }, 0, interval);
-    }
-
-    private void cancelDynamicTask() {
-        dynamicTaskGeneration++;
-        if (dynamicTask != null) { dynamicTask.cancel(); dynamicTask = null; }
-    }
-
-    private void cancelPingTask() {
-        pingTaskGeneration++;
-        if (pingTask != null) { pingTask.cancel(); pingTask = null; }
-    }
-
-    /** Performs the stopDynamicMode operation.
-     */
-    public void stopDynamicMode() {
-        cancelDynamicTask();
-        for (Player player: Bukkit.getOnlinePlayers()) {
-            // Build context for stopping dynamic mode using factory
-            ViewDistanceCalculationContext context = ViewDistanceContextFactory.createStopDynamicModeContext(player);
-
-            ViewDistanceUtility.applyOptimalViewDistance(context);
-        }
-    }
-
-    /** Performs the stopPingMode operation.
-     */
-    public void stopPingMode() {
-        cancelPingTask();
-        pingModeDisabled = true;
-        for (Player player: Bukkit.getOnlinePlayers()) {
-            // Build context for stopping ping mode using factory
-            ViewDistanceCalculationContext context = ViewDistanceContextFactory.createStopPingModeContext(player);
-
-            ViewDistanceUtility.applyOptimalViewDistance(context);
-        }
-    }
-
-    private void checkAfk() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (getPluginConfig().canSpectatorsAfk() && player.getGameMode() == GameMode.SPECTATOR) {
-                continue;
-            }
-
-            // Check if player should be marked as AFK
-            if (stateManager.shouldMarkAsAfk(player)) {
-                // Transition to AFK state
-                stateManager.transitionState(player, PlayerState.AFK);
-
-                // Calculate and apply AFK view distance
-                int afkChunks = 0;
-                if (!plugin.getPluginConfig().isVoidAfkEnabled()) {
-                    afkChunks = ClampAmountUtility.clampChunkValue(plugin.getPluginConfig().getAfkChunks());
-                }
-
-                // Build context for AFK transition using factory
-                ViewDistanceCalculationContext context = ViewDistanceContextFactory.createAfkContext(player, afkChunks);
-
-                ViewDistanceUtility.ViewDistanceResult result = ViewDistanceUtility.applyOptimalViewDistance(context);
-                int appliedAfkChunks = result.viewDistance();
-
-                MessageProcessor.processMessage("afk", MessageType.INFO, appliedAfkChunks, player);
-            }
-        }
-    }
-    /** Performs the onDisable operation.
-    */
 
     @Override
     public void onDisable() {
-        // Cleanup client view distance tracking
-        ClientViewDistanceTracker.shutdown();
-
-        // Cleanup state manager
-        if (stateManager != null) {
-            stateManager.clearAllStates();
-        }
-
-        File dynamicModeConfigFile = new File(getDataFolder(), "dynamic-mode.yml");
-        YamlConfiguration dynamicConfig = YamlConfiguration.loadConfiguration(dynamicModeConfigFile);
-        dynamicConfig.set("enabled", dynamicModeEnabled);
-
-        try {
-            dynamicConfig.save(dynamicModeConfigFile);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-
-        // Database init
         Database.getInstance().close();
-
-        getLogger().info("Plugin shut down!");
     }
 
-    /** Returns the getPluginConfig value.
-     * @return the result of this operation
+    // Config
+
+    private void updateConfigFiles() {
+        final File folder = getDataFolder();
+        try {
+            // Settings from 2.x have to be moved before the updater removes keys that no longer exist
+            new ConfigMigrator(folder, getLogger()).migrate();
+
+            updateConfigFile("config.yml", List.of());
+            updateConfigFile("messages.yml", List.of());
+            updateConfigFile("dynamic-mode.yml", List.of("mspt"));
+            updateConfigFile("ping-mode.yml", List.of("pings"));
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "Failed to update configuration files", e);
+        }
+    }
+
+    private void updateConfigFile(String name, List<String> ignoredSections) throws IOException {
+        final File file = new File(getDataFolder(), name);
+        if (!file.exists()) saveResource(name, false);
+        ConfigUpdater.update(this, name, file, ignoredSections);
+    }
+
+    private void loadConfigFiles() {
+        reloadConfig();
+        pluginConfig = new PluginConfig(getConfig());
+        messagesConfig = loadYaml("messages.yml");
+        dynamicModeConfig = new PerformanceModeConfig(loadYaml("dynamic-mode.yml"), "mspt", getLogger());
+        pingModeConfig = new PerformanceModeConfig(loadYaml("ping-mode.yml"), "pings", getLogger());
+    }
+
+    private YamlConfiguration loadYaml(String name) {
+        return YamlConfiguration.loadConfiguration(new File(getDataFolder(), name));
+    }
+
+    /** Reloads the configuration files and applies them to everyone. Storage settings need a restart. */
+    public void reloadPluginConfiguration() {
+        loadConfigFiles();
+        startModes();
+
+        if (!getPluginConfig().isAfkChunkLimiterEnabled()) {
+            Bukkit.getOnlinePlayers().forEach(stateManager::markActive);
+        }
+        recalculateEveryone();
+        getServer().getPluginManager().callEvent(new PVDCReloadEvent());
+    }
+
+    // Performance modes
+
+    /** Starts or stops both modes to match their configuration. */
+    private void startModes() {
+        if (pingTask != null) pingTask.cancel();
+        pingTask = null;
+
+        if (pingModeConfig.isEnabled()) {
+            if (pingModeConfig.hasThresholds()) {
+                pingTask = foliaLib.getScheduler().runTimer(PingModeHandler::optimisePingPerPlayer,
+                        pingModeConfig.getInterval(), pingModeConfig.getInterval());
+            } else {
+                getLogger().severe("There are no ping keys in ping-mode.yml! Ping mode will not work until you fix this!");
+            }
+        }
+
+        if (dynamicModeConfig.isEnabled() && !dynamicModeConfig.hasThresholds()) {
+            getLogger().severe("There are no MSPT keys in dynamic-mode.yml! Dynamic mode will not work until you fix this!");
+        }
+        startDynamicMode(dynamicModeConfig.isEnabled() && dynamicModeConfig.hasThresholds());
+    }
+
+    private void startDynamicMode(boolean enabled) {
+        if (dynamicTask != null) dynamicTask.cancel();
+        dynamicTask = null;
+
+        dynamicReduction = enabled ? DynamicModeHandler.calculateReduction() : 0;
+        dynamicModeEnabled = enabled;
+
+        if (enabled) {
+            dynamicTask = foliaLib.getScheduler().runTimer(() -> {
+                final int reduction = DynamicModeHandler.calculateReduction();
+                if (reduction == dynamicReduction) return;
+                dynamicReduction = reduction;
+                DynamicModeHandler.applyToEveryone();
+            }, dynamicModeConfig.getInterval(), dynamicModeConfig.getInterval());
+        }
+    }
+
+    /** Turns dynamic mode on or off for the server and remembers the choice. */
+    public void setDynamicMode(boolean enabled) {
+        startDynamicMode(enabled);
+        DynamicModeHandler.applyToEveryone();
+
+        final YamlConfiguration config = loadYaml("dynamic-mode.yml");
+        config.set("enabled", enabled);
+        try {
+            config.save(new File(getDataFolder(), "dynamic-mode.yml"));
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "Could not save dynamic-mode.yml", e);
+        }
+    }
+
+    public boolean isDynamicModeEnabled() {
+        return dynamicModeEnabled;
+    }
+
+    /** @return how many chunks dynamic mode is currently removing */
+    public int getDynamicReduction() {
+        return dynamicReduction;
+    }
+
+    /** @return whether players can use ping mode on this server */
+    public boolean isPingModeAvailable() {
+        return pingModeConfig.isEnabled() && pingModeConfig.hasThresholds();
+    }
+
+    // AFK
+
+    private void checkAfk() {
+        final PluginConfig config = getPluginConfig();
+        if (!config.isAfkChunkLimiterEnabled()) return;
+
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            if (!stateManager.isIdle(player, config.getAfkTime())) continue;
+
+            runForPlayer(player, () -> {
+                if (config.doSpectatorsBypassAfk() && player.getGameMode() == GameMode.SPECTATOR) return;
+                if (player.hasPermission("pvdc.bypass-afk")) return;
+                setAfk(player);
+            });
+        }
+    }
+
+    /** Marks a player as AFK and restricts their view distance. */
+    public void setAfk(Player player) {
+        stateManager.markAfk(player);
+        final int distance = ViewDistanceUtility.recalculate(player).viewDistance();
+        MessageProcessor.processMessage("afk", MessageType.INFO, player, "chunks", distance);
+    }
+
+    /** Records activity, restoring the player's view distance if they were AFK. */
+    public void updateLastMoved(Player player) {
+        if (!stateManager.markActive(player)) return;
+
+        ViewDistanceUtility.recalculate(player);
+        MessageProcessor.processMessage("afk-return", MessageType.SUCCESS, player);
+    }
+
+    // Shared helpers
+
+    /**
+     * Runs something on the thread that owns a player. It runs immediately if that is the current thread, and doesn't
+     * run at all if the player leaves first.
      */
-    /** Returns the loaded message configuration. */
-    public FileConfiguration getMessagesConfig() { return messagesConfig; }
+    public void runForPlayer(Player player, Runnable action) {
+        if (foliaLib.getScheduler().isOwnedByCurrentRegion(player)) {
+            action.run();
+        } else {
+            foliaLib.getScheduler().runAtEntity(player, task -> {
+                if (player.isOnline()) action.run();
+            });
+        }
+    }
+
+    private void recalculateEveryone() {
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            runForPlayer(player, () -> ViewDistanceUtility.recalculate(player));
+        }
+    }
 
     public PluginConfig getPluginConfig() {
         return pluginConfig;
     }
 
-    /** Reloads the plugin's configuration files and refreshes config-backed services. */
-    public void reloadPluginConfiguration() {
-        reloadConfig();
-        pluginConfig = new PluginConfig(getConfig());
-        File dynamicFile = new File(getDataFolder(), "dynamic-mode.yml");
-        File pingFile = new File(getDataFolder(), "ping-mode.yml");
-        dynamicModeConfig = YamlConfiguration.loadConfiguration(dynamicFile);
-        pingOptimiserConfig = YamlConfiguration.loadConfiguration(pingFile);
-        dynamicModeEnabled = dynamicModeConfig.getBoolean("enabled", false);
-        if (dynamicModeEnabled) startDynamicMode(); else stopDynamicMode();
-        if (pingOptimiserConfig.getBoolean("enabled", false)) startPingOptimiser(); else stopPingMode();
-        messagesConfig = YamlConfiguration.loadConfiguration(new File(getDataFolder(), "messages.yml"));
-        MessageProcessor.loadColors();
-        getServer().getPluginManager().callEvent(new me.wyzebb.playerviewdistancecontroller.events.PVDCReloadEvent());
+    public FileConfiguration getMessagesConfig() {
+        return messagesConfig;
     }
 
-    private void prepareMessagesFile(File messagesFile) throws IOException {
-        if (messagesFile.exists()) return;
-        final File legacyFile = new File(getDataFolder(), "lang/en_US.yml");
-        if (legacyFile.isFile()) {
-            Files.copy(legacyFile.toPath(), messagesFile.toPath());
-            getLogger().info("Migrated lang/en_US.yml to messages.yml");
-        } else {
-            saveResource("messages.yml", false);
-        }
+    public PerformanceModeConfig getDynamicModeConfig() {
+        return dynamicModeConfig;
+    }
+
+    public PerformanceModeConfig getPingModeConfig() {
+        return pingModeConfig;
+    }
+
+    public PlayerStateManager getStateManager() {
+        return stateManager;
+    }
+
+    public FoliaLib getFoliaLib() {
+        return foliaLib;
     }
 }
