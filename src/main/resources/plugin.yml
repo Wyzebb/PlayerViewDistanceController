@@ -1,6 +1,6 @@
 name: PlayerViewDistanceController
 version: '${project.version}'
-main: me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController
+main: dev.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController
 api-version: '1.20'
 author: Wyzebb
 description: This plugin makes the maximum view distance of each player highly customisable.

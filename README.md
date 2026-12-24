@@ -139,16 +139,16 @@ Placeholders are empty if the player is offline.
 
 ## Developer API and events
 
-Compile against the plugin as a `provided` dependency. The public entry point is `me.wyzebb.playerviewdistancecontroller.api.PVDC`:
+Compile against the plugin as a `provided` dependency. The public entry point is `dev.wyzebb.playerviewdistancecontroller.api.PVDC`:
 
 ```java
-import me.wyzebb.playerviewdistancecontroller.api.PVDC;
+import dev.wyzebb.playerviewdistancecontroller.api.PVDC;
 
 int distance = PVDC.getViewDistance(player);
 PVDC.recalculate(player);
 ```
 
-Player-affecting calls must run on the player's owning thread, especially on Folia. Public Bukkit events are in `me.wyzebb.playerviewdistancecontroller.events`:
+Player-affecting calls must run on the player's owning thread, especially on Folia. Public Bukkit events are in `dev.wyzebb.playerviewdistancecontroller.events`:
 
 - `PlayerViewDistanceChangeEvent` — an applied server view-distance value changed.
 - `PlayerPreferenceResetEvent` — saved preferences were reset.

@@ -4,7 +4,7 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>me.wyzebb</groupId>
+    <groupId>dev.wyzebb</groupId>
     <artifactId>PlayerViewDistanceController</artifactId>
     <version>3.0.0</version>
     <packaging>jar</packaging>
@@ -118,15 +118,15 @@
                     <relocations>
                         <relocation>
                             <pattern>com.tchristofferson.configupdater</pattern>
-                            <shadedPattern>me.wyzebb.playerviewdistancecontroller.lib.configupdater</shadedPattern>
+                            <shadedPattern>dev.wyzebb.playerviewdistancecontroller.lib.configupdater</shadedPattern>
                         </relocation>
                         <relocation>
                             <pattern>com.tcoded.folialib</pattern>
-                            <shadedPattern>me.wyzebb.playerviewdistancecontroller.lib.folialib</shadedPattern>
+                            <shadedPattern>dev.wyzebb.playerviewdistancecontroller.lib.folialib</shadedPattern>
                         </relocation>
                         <relocation>
                             <pattern>org.bstats</pattern>
-                            <shadedPattern>me.wyzebb.playerviewdistancecontroller.metrics</shadedPattern>
+                            <shadedPattern>dev.wyzebb.playerviewdistancecontroller.metrics</shadedPattern>
                         </relocation>
                     </relocations>
                 </configuration>
