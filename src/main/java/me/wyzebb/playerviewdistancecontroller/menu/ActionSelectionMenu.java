@@ -1,61 +1,75 @@
 package me.wyzebb.playerviewdistancecontroller.menu;
 
 import me.wyzebb.playerviewdistancecontroller.data.Storage;
+import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
+import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
+import me.wyzebb.playerviewdistancecontroller.utility.PlayerDataManager;
 import org.bukkit.Material;
-import org.bukkit.event.inventory.InventoryClickEvent;
-
-import java.util.ArrayList;
+import org.bukkit.entity.Player;
 
 import static me.wyzebb.playerviewdistancecontroller.PlayerViewDistanceController.plugin;
 
-public class ActionSelectionMenu extends Menu {
-    public ActionSelectionMenu(PlayerMenuHandler playerMenuHandler) {
-        super(playerMenuHandler);
-    }
-
-    public String getTitle() {
-        return "Select Action";
+/** Shows the settings that can be changed for one player. */
+class ActionSelectionMenu extends TargetMenu {
+    ActionSelectionMenu(Player viewer, Player target) {
+        super(viewer, target);
     }
 
     @Override
-    public int getTotalSlots() {
+    protected String getTitle() {
+        return MessageProcessor.getText("menu-title-actions", "target-player", target.getName());
+    }
+
+    @Override
+    protected int getTotalSlots() {
         return 27;
     }
 
     @Override
-    public void handleMenu(InventoryClickEvent e) {
-        if (e.getSlot() < 0 || e.getSlot() >= 2) return;
+    protected void addButtons() {
+        addDistanceButton(10, DistanceSetting.PREFERENCE);
+        addDistanceButton(12, DistanceSetting.ADMIN_OVERRIDE);
 
-        if (getOptions().get(e.getSlot()).getType() == Option.OptionType.INTEGER) {
-            if (plugin.getPluginConfig().isWorldIndependent()) {
-                new WorldSelectionMenu(playerMenuHandler, getOptions().get(e.getSlot())).open();
+        if (plugin.isPingModeAvailable() && viewer.hasPermission("pvdc.ping-mode-set-others")) {
+            final boolean pingMode = Storage.isPingMode(target);
+            setTargetButton(14, createItem(pingMode ? Material.LIME_DYE : Material.GRAY_DYE,
+                    MessageProcessor.getText("menu-ping-mode", "mode", MessageProcessor.getModeText(pingMode)),
+                    MessageProcessor.getText("menu-click-to-modify")), () -> {
+                PlayerDataManager.setPingMode(target, !pingMode);
+                refresh();
+            });
+        }
+
+        if (viewer.hasPermission("pvdc.reset-others")) {
+            final String text = MessageProcessor.getText("menu-reset");
+            setTargetButton(16, createItem(Material.TNT, text),
+                    () -> new ConfirmActionMenu(viewer, target, text, this::reset).open());
+        }
+
+        setButton(22, createItem(Material.DARK_OAK_DOOR, MessageProcessor.getText("menu-back")),
+                () -> new PlayerSelectionMenu(viewer).open());
+    }
+
+    private void addDistanceButton(int slot, DistanceSetting setting) {
+        final boolean worldIndependent = plugin.getPluginConfig().isWorldIndependent();
+        final String modify = MessageProcessor.getText("menu-click-to-modify");
+
+        // With separate worlds there isn't a single value to show, so the next menu lists them
+        setTargetButton(slot, worldIndependent
+                ? createItem(setting.getMaterial(), setting.getText(), modify)
+                : createItem(setting.getMaterial(), setting.getText(),
+                        getDistanceText(setting.get(target, Storage.DEFAULT_WORLD)), modify), () -> {
+            if (worldIndependent) {
+                new WorldSelectionMenu(viewer, target, setting).open();
             } else {
-                playerMenuHandler.setWorldId("DEFAULT");
-                final int chunks = Storage.getColumn(
-                        playerMenuHandler.getPlayer(),
-                        e.getCurrentItem().getItemMeta().getDisplayName()
-                );
-                playerMenuHandler.setCurrentValue(chunks);
-                new NumberSelectionMenu(playerMenuHandler, getOptions().get(e.getSlot())).open();
+                new NumberSelectionMenu(viewer, target, setting, Storage.DEFAULT_WORLD).open();
             }
-        }
+        });
     }
 
-    @Override
-    public void setMenuItems() {
-        ArrayList<Option> options = getOptions();
-
-        for (int i = 0; i < options.size(); i++) {
-            inventory.setItem(i, options.get(i).getItem());
-        }
-    }
-
-    private ArrayList<Option> getOptions() {
-        ArrayList<Option> options = new ArrayList<>();
-
-        options.add(new Option("vd", Material.LIME_WOOL, Storage.getIntegersAndWorlds(playerMenuHandler.getPlayer(), "vd"), Option.OptionType.INTEGER));
-        options.add(new Option("vd_admin", Material.RED_WOOL, Storage.getIntegersAndWorlds(playerMenuHandler.getPlayer(), "vd_admin"), Option.OptionType.INTEGER));
-
-        return options;
+    private void reset() {
+        PlayerDataManager.resetPlayerData(target);
+        MessageProcessor.processMessage("reset", MessageType.SUCCESS, viewer, "target-player", target.getName());
+        open();
     }
 }

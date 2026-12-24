@@ -1,74 +1,56 @@
 package me.wyzebb.playerviewdistancecontroller.menu;
 
-import me.wyzebb.playerviewdistancecontroller.data.Storage;
+import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.UUID;
+import java.util.List;
 
-public class WorldSelectionMenu extends PaginatedMenu {
-    private final Option option;
-    public WorldSelectionMenu(PlayerMenuHandler playerMenuHandler, Option option) {
-        super(playerMenuHandler);
-        this.option = option;
-        this.maxItemsPerPage = 18;
+/** Lists worlds when each one has its own view distances. */
+class WorldSelectionMenu extends PaginatedMenu<World> {
+    private final Player target;
+    private final DistanceSetting setting;
+
+    WorldSelectionMenu(Player viewer, Player target, DistanceSetting setting) {
+        super(viewer);
+        this.target = target;
+        this.setting = setting;
     }
-    public String getTitle() {
-        return "Select World";
-    }
+
     @Override
-    public int getTotalSlots() {
-        return 27;
+    protected String getTitle() {
+        return MessageProcessor.getText("menu-title-worlds");
     }
+
     @Override
-    public void handleMenu(InventoryClickEvent e) {
-        if (e.getCurrentItem().getType() == Material.LIME_WOOL && e.getCurrentItem().getItemMeta().hasLore()) {
-            String worldId = e.getCurrentItem().getItemMeta().getLore().get(0);
-            playerMenuHandler.setWorldId(worldId);
-            playerMenuHandler.setCurrentValue(option.getValues().getOrDefault(worldId, 0));
-            new NumberSelectionMenu(playerMenuHandler, option).open();
-        } else if (e.getCurrentItem().getType() == Material.DARK_OAK_BUTTON) {
-            String displayName = ChatColor.stripColor(e.getCurrentItem().getItemMeta().getDisplayName());
-
-            switch (displayName) {
-                case "Back" -> {
-                    if (page > 0) showPage(page - 1, Storage.getWorlds(playerMenuHandler.getPlayer()).size());
-                }
-                case "Next" -> showPage(page + 1, Storage.getWorlds(playerMenuHandler.getPlayer()).size());
-                case "Close" -> e.getWhoClicked().closeInventory();
-            }
-        }
+    protected int getTotalSlots() {
+        return 36;
     }
+
     @Override
-    public void setMenuItems() {
-        addPageControls();
-        ArrayList<Option> options = getOptions();
-
-        for (int i = 0; i < getMaxItemsPerPage(); i++) {
-            slotI = getMaxItemsPerPage() * page + i;
-            if (slotI >= options.size()) break;
-
-            String id = options.get(i).getName();
-            String label;
-            try { label = Bukkit.getWorld(UUID.fromString(id)) == null ? id : Bukkit.getWorld(UUID.fromString(id)).getName(); }
-            catch (IllegalArgumentException ignored) { label = id; }
-            inventory.setItem(i, makeItem(Material.LIME_WOOL, label, id));
-        }
+    protected List<World> getEntries() {
+        return Bukkit.getWorlds();
     }
 
-    private ArrayList<Option> getOptions() {
-        ArrayList<Option> options = new ArrayList<>();
+    @Override
+    protected void addEntry(int slot, World world) {
+        final String worldKey = world.getUID().toString();
+        final Material material = switch (world.getEnvironment()) {
+            case NETHER -> Material.NETHERRACK;
+            case THE_END -> Material.END_STONE;
+            default -> Material.GRASS_BLOCK;
+        };
 
-        ArrayList<String> worlds = Storage.getWorlds(playerMenuHandler.getPlayer());
+        setButton(slot, createItem(material, "§b" + world.getName(), getDistanceText(setting.get(target, worldKey)),
+                        MessageProcessor.getText("menu-click-to-modify")),
+                () -> TargetMenu.runIfOnline(viewer, target,
+                        () -> new NumberSelectionMenu(viewer, target, setting, worldKey).open()));
+    }
 
-        for (String world : worlds) {
-            options.add(new Option(world, Material.LIME_WOOL, new HashMap<>(), Option.OptionType.INTEGER));
-        }
-
-        return options;
+    @Override
+    protected Runnable getBackAction() {
+        return () -> new ActionSelectionMenu(viewer, target).open();
     }
 }
