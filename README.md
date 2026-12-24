@@ -137,6 +137,20 @@ When PlaceholderAPI is installed PVDC registers the `pvdc` expansion:
 
 Placeholders are empty if the player is offline.
 
+## Telemetry
+
+PVDC uses [bStats](https://bstats.org) to collect anonymous usage statistics, which show how many servers use the plugin and what they run on. This includes:
+
+- the PVDC, Minecraft, server software and Java versions
+- the number of players online and whether the server is in online mode
+- the operating system, its version, its architecture and the number of CPU cores
+- the country the server is in, which bStats works out from its IP address
+- a random ID for the server
+
+It doesn't send player names, view distances, messages or anything from PVDC's configuration or database. The results are public on [PVDC's bStats page](https://bstats.org/plugin/bukkit/PVDC/24498).
+
+To turn it off, set `enabled` to `false` in `plugins/bStats/config.yml` and restart. This applies to every plugin that uses bStats.
+
 ## Developer API and events
 
 Compile against the plugin as a `provided` dependency. The public entry point is `dev.wyzebb.playerviewdistancecontroller.api.PVDC`:
