@@ -1,28 +1,56 @@
 package me.wyzebb.playerviewdistancecontroller.menu;
 
-import org.bukkit.ChatColor;
+import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 
-public abstract class PaginatedMenu extends Menu {
-    protected int maxItemsPerPage = 45;
-    protected int page = 0;
-    protected int slotI = 0;
-    public PaginatedMenu(PlayerMenuHandler playerMenuHandler) {
-        super(playerMenuHandler);
+import java.util.List;
+
+/** A menu showing a list, with page controls in the bottom row. */
+abstract class PaginatedMenu<T> extends Menu {
+    private static final int ROW = 9;
+
+    private int page = 0;
+
+    protected PaginatedMenu(Player viewer) {
+        super(viewer);
     }
 
-    protected void showPage(int requestedPage, int itemCount) {
-        int pages = Math.max(1, (itemCount + maxItemsPerPage - 1) / maxItemsPerPage);
-        page = Math.max(0, Math.min(requestedPage, pages - 1));
-        open();
+    protected abstract List<T> getEntries();
+    protected abstract void addEntry(int slot, T entry);
+
+    /** Goes to the previous menu, or null if this is the first. */
+    protected abstract Runnable getBackAction();
+
+    @Override
+    protected void addButtons() {
+        final List<T> entries = getEntries();
+        final int pageSize = getTotalSlots() - ROW;
+        final int lastPage = Math.max(0, (entries.size() - 1) / pageSize);
+        page = Math.min(page, lastPage);
+
+        final int start = page * pageSize;
+        for (int i = start; i < Math.min(entries.size(), start + pageSize); i++) {
+            addEntry(i - start, entries.get(i));
+        }
+
+        if (page > 0) addControl(2, Material.ARROW, "menu-previous-page", () -> changePage(-1));
+        if (page < lastPage) addControl(6, Material.ARROW, "menu-next-page", () -> changePage(1));
+
+        final Runnable back = getBackAction();
+        if (back != null) {
+            addControl(4, Material.DARK_OAK_DOOR, "menu-back", back);
+        } else {
+            addControl(4, Material.BARRIER, "menu-close", viewer::closeInventory);
+        }
     }
-    public void addPageControls(){
-        int lastRow = inventory.getSize() - 9;
-        inventory.setItem(lastRow + 2, makeItem(Material.DARK_OAK_BUTTON, ChatColor.GREEN + "Back", ""));
-        inventory.setItem(lastRow + 4, makeItem(Material.BARRIER, ChatColor.RED + "Close", ""));
-        inventory.setItem(lastRow + 6, makeItem(Material.DARK_OAK_BUTTON, ChatColor.GREEN + "Next", ""));
+
+    private void addControl(int column, Material material, String textKey, Runnable action) {
+        setButton(getTotalSlots() - ROW + column, createItem(material, MessageProcessor.getText(textKey)), action);
     }
-    public int getMaxItemsPerPage() {
-        return maxItemsPerPage;
+
+    private void changePage(int change) {
+        page += change;
+        refresh();
     }
 }
