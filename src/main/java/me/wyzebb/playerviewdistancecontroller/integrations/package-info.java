@@ -1,5 +1,4 @@
 /**
- * Optional hooks for external plugins and client protocol integrations, including
- * LuckPerms, Geyser, PacketEvents, and PlaceholderAPI.
+ * Optional hooks for other plugins: LuckPerms, Geyser, Floodgate and PlaceholderAPI.
  */
 package me.wyzebb.playerviewdistancecontroller.integrations;
