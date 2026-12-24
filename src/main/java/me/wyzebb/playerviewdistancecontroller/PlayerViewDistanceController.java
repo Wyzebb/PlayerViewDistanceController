@@ -13,6 +13,7 @@ import me.wyzebb.playerviewdistancecontroller.integrations.IntegrationManager;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageProcessor;
 import me.wyzebb.playerviewdistancecontroller.lang.MessageType;
 import me.wyzebb.playerviewdistancecontroller.listeners.AFKListeners;
+import me.wyzebb.playerviewdistancecontroller.listeners.FoliaWorldListener;
 import me.wyzebb.playerviewdistancecontroller.listeners.MenuListener;
 import me.wyzebb.playerviewdistancecontroller.listeners.UpdateVDListeners;
 import me.wyzebb.playerviewdistancecontroller.state.PlayerStateManager;
@@ -81,6 +82,7 @@ public final class PlayerViewDistanceController extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new UpdateVDListeners(), this);
         getServer().getPluginManager().registerEvents(new AFKListeners(), this);
+        if (isFolia()) getServer().getPluginManager().registerEvents(new FoliaWorldListener(), this);
         getServer().getPluginManager().registerEvents(new MenuListener(), this);
 
         final CommandManager commandManager = new CommandManager();

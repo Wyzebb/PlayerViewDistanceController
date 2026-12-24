@@ -59,10 +59,14 @@ public class UpdateVDListeners implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     private void onWorldChange(PlayerChangedWorldEvent event) {
+        updateForWorld(event.getPlayer());
+    }
+
+    /** Updates a player who has changed world, if that is enabled. */
+    static void updateForWorld(Player player) {
         final PluginConfig config = plugin.getPluginConfig();
         if (!config.recalculateViewDistanceOnWorldChange()) return;
 
-        final Player player = event.getPlayer();
         final ViewDistanceCalculationContext context = ViewDistanceContextFactory.createStandardContext(player);
         final int distance = ViewDistanceUtility.applyOptimalViewDistance(context).viewDistance();
 
